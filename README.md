@@ -1,10 +1,10 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.7.1)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.7.2)
 
 PWA installabile per pianificare le soste GPL sulla tratta Genova ⇄ Napoli. La versione 2.7.0 aggiunge l'accesso Google e la sincronizzazione privata dei dati tramite Firebase Authentication e Cloud Firestore.
 
 ## Correzione Firebase rispetto alla 2.7.0
 
-La versione 2.7.0 conteneva una trascrizione errata della `apiKey` Web. La versione 2.7.1 riporta la chiave ricopiata dalla configurazione mostrata nella console Firebase. Se l’errore `auth/api-key-not-valid` dovesse persistere dopo l’aggiornamento e il rinnovo della cache, verificare in **Impostazioni progetto → Generale → Le tue app → Configurazione SDK** che il valore `apiKey` corrisponda esattamente.
+La versione 2.7.0 conteneva una trascrizione errata della `apiKey` Web. La versione 2.7.1 conteneva ancora un carattere aggiuntivo nella `apiKey`. La versione 2.7.2 allinea la chiave al valore leggibile nella schermata di configurazione Firebase fornita dall’utente. Se l’errore `auth/api-key-not-valid` dovesse persistere dopo l’aggiornamento e il rinnovo della cache, verificare in **Impostazioni progetto → Generale → Le tue app → Configurazione SDK** che il valore `apiKey` corrisponda esattamente.
 
 ## Configurazione Firebase già predisposta
 

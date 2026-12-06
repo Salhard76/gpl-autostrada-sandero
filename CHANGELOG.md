@@ -1,3 +1,10 @@
+# CHANGELOG – GPL Autostrada Sandero v2.7.2
+
+## Correzione Firebase API key
+- Corretta la trascrizione della `apiKey` Web: rimossa la lettera `g` aggiunta per errore nella versione 2.7.1.
+- Configurazione confrontata con la schermata Firebase inviata dall’utente.
+- Aggiornato il nome della cache del Service Worker per forzare il recupero dei file aggiornati.
+
 # CHANGELOG – GPL Autostrada Sandero
 
 ## v2.7.1 – Correzione configurazione Firebase
