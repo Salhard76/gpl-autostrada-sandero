@@ -7,7 +7,7 @@
   "background_color": "#eef1ee",
   "theme_color": "#0b6b43",
   "lang": "it",
-  "description": "Pianificatore rifornimenti GPL per Dacia Sandero Stepway Eco-G 120.",
+  "description": "Pianificatore GPL per Dacia Sandero con sincronizzazione privata tra PC e smartphone tramite Firebase.",
   "icons": [
     {
       "src": "icon-192.png",

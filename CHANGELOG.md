@@ -1,3 +1,14 @@
+# CHANGELOG – GPL Autostrada Sandero
+
+## v2.7.0 – Sincronizzazione privata PC / telefono
+- Aggiunta autenticazione con account Google tramite Firebase Authentication.
+- Aggiunta sincronizzazione Cloud Firestore per aree, prezzi, dati dell'auto, registro, viaggi e apprendimento.
+- I dati restano disponibili in locale anche senza connessione; le modifiche vengono inviate quando la connessione ritorna.
+- Prima sincronizzazione con backup locale e fusione dei dati già presenti, senza cancellazione preventiva.
+- Priorità mantenuta ai prezzi confermati dall'utente rispetto ai prezzi importati.
+- Regole Firestore previste per il percorso privato `users/{uid}/appData/...`.
+- Versione cache Service Worker aggiornata per distribuire i nuovi file.
+
 ## 2.6.0 — 6 dicembre 2026
 - Aggiunta selezione esplicita della direzione prima dell'importazione: Genova → Napoli oppure Napoli → Genova. Le liste vanno incollate una direzione alla volta.
 - Migliorata la lettura delle schede complete Autostrade.it: nome area, autostrada, ramo completo (es. A1 Milano-Napoli), direzione, km, prezzo GPL su riga successiva, marchio del distributore ed eventi.

@@ -1,7 +1,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const {TextEncoder}=require('util');
 let code=fs.readFileSync(__dirname+'/app.js','utf8').replace(/\ninit\(\);\s*$/,'');
-code += `\nglobalThis.TEST={S,parse,parseAutostrade,parseLoose,closedDuring,plan,estimateD,directionFromText,priceOK,hasNum,mapsDirectionsUrl,DEF,LIMITS,matchStation,recommendNextStop,projectAfterRefuel,costOf,recordFullFill,learnedValue,updateLearnedConsumption,median,applyImportedPrice,makeRefuelComparison,parseDuration,summarizeTrip,recordDistanceCheck,learnDashFactor,explicitDirection,extractAreaEvents,importAreaRecord};`;
-const ctx={localStorage:{getItem(){return null},setItem(){}},console,Date,Math,Number,String,Array,Float64Array,Int32Array,Uint8Array,Float32Array,Map,Set,JSON,RegExp,Promise};
+code += `\nglobalThis.TEST={S,parse,parseAutostrade,parseLoose,closedDuring,plan,estimateD,directionFromText,priceOK,hasNum,mapsDirectionsUrl,DEF,LIMITS,matchStation,recommendNextStop,projectAfterRefuel,costOf,recordFullFill,learnedValue,updateLearnedConsumption,median,applyImportedPrice,makeRefuelComparison,parseDuration,summarizeTrip,recordDistanceCheck,learnDashFactor,explicitDirection,extractAreaEvents,importAreaRecord,cloudMergeState,cloudSplitState};`;
+const ctx={localStorage:{getItem(){return null},setItem(){}},console,Date,Math,Number,String,Array,Float64Array,Int32Array,Uint8Array,Float32Array,Map,Set,JSON,RegExp,Promise,TextEncoder};
 vm.createContext(ctx);vm.runInContext(code,ctx);
 const t=ctx.TEST;
 
@@ -447,5 +448,35 @@ const arnoImported=t.importAreaRecord({name:'Arno Ovest',ramo:'A1',km:321.5,expl
 assert.strictEqual(arnoImported.status,'created','A new station with a locatable road km should be added automatically');
 assert(arnoImported.station.d>0&&arnoImported.station.d<701);
 assert(arnoImported.station.importIssues.some(x=>x.includes('progressiva stimata')),'An inferred route-progress value must be disclosed to the user');
+
+
+// Firebase cloud merge: user-confirmed prices always win over imported values,
+// while imported events and non-duplicate records are merged between devices.
+const localCloudState={
+ vehicle:'dacia-sandero-stepway-extreme-my25-eco-g-120',
+ set:{...t.DEF,cons:7.6},trip:{dir:'GN',pos:100,g:250,b:200,m:.2},
+ st:[{id:1,dir:'GN',name:'Area prova',ramo:'A1',km:100,d:100,gpl:.879,ts:300,src:'prezzo pagato da te',priceOwner:'user',importedAt:100,ev:[]}],
+ ign:[],log:[{t:100,k:'r',f:'GPL',L:20,total:18}],rd:[{t:101,pos:100,g:250,seg:0}],trips:[],
+ learn:{samples:{GPL:[{t:102,cons:7.6}],Benzina:[]},fullAnchors:{GPL:null,Benzina:null},fuelSinceFull:{GPL:0,Benzina:0},dashboardSamples:[],manualOverride:{cons:false,consB:false,c:false},comparisons:[],distanceChecks:[]}
+};
+const remoteCloudState={
+ vehicle:localCloudState.vehicle,set:{...t.DEF,cons:7.2},trip:{dir:'GN',pos:0,g:390,b:200,m:.2},
+ st:[{id:2,dir:'GN',name:'Area prova',ramo:'A1',km:100,d:100,gpl:.999,ts:400,src:'Autostrade.it',priceOwner:'imported',importedAt:400,ev:[[0,0,23,59,'2026-12-10','2026-12-10']],importIssues:['nota importata']}],
+ ign:[],log:[{t:200,k:'r',f:'Benzina',L:5,total:9}],rd:[{t:201,pos:200,g:150,seg:0}],trips:[{date:'06/12/2026',dir:'GN',actualKm:700,actualSpend:20}],
+ learn:{samples:{GPL:[],Benzina:[{t:202,cons:5.8}]},fullAnchors:{GPL:null,Benzina:null},fuelSinceFull:{GPL:0,Benzina:0},dashboardSamples:[{key:'dash-1',t:202,km:50,ratio:1}],manualOverride:{cons:false,consB:false,c:false},comparisons:[],distanceChecks:[]}
+};
+const mergedCloud=t.cloudMergeState(localCloudState,remoteCloudState,true);
+assert.strictEqual(mergedCloud.st.length,1,'Cloud merge must not duplicate the same service station');
+assert.strictEqual(mergedCloud.st[0].gpl,.879,'A user-confirmed price must beat a newer imported quote');
+assert.strictEqual(mergedCloud.st[0].ev.length,1,'The latest imported closure data must be retained');
+assert.strictEqual(mergedCloud.set.cons,7.6,'Locally newer settings must be preserved');
+assert.strictEqual(mergedCloud.log.length,2,'Refuel history from both devices must be merged');
+assert.strictEqual(mergedCloud.rd.length,2,'Dashboard readings from both devices must be merged');
+assert.strictEqual(mergedCloud.trips.length,1,'Completed trips must be merged');
+assert.strictEqual(mergedCloud.learn.samples.GPL.length,1);
+assert.strictEqual(mergedCloud.learn.samples.Benzina.length,1);
+const cloudDocs=t.cloudSplitState(mergedCloud);
+assert.deepStrictEqual(Object.keys(cloudDocs).sort(),['areas','base','learning','records']);
+assert(cloudDocs.areas.st.length===1);
 
 console.log('ALL TESTS PASSED');

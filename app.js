@@ -1,6 +1,8 @@
 
 'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],T=701,STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
+const CLOUD_LOCAL_TS_KEY='gplapp.cloud.localModifiedAt.v1';
+const cloud={app:null,auth:null,db:null,user:null,ready:false,syncing:false,dirty:false,timer:null,applying:false,lastSync:0,error:'',localUpdatedAt:0};
 const SEED=[['GN','Riviera Sud','A12',48.7,50.5,.989,'a'],['GN','Magra Ovest (PB)','A12',96.5,98,.899,'x'],['GN','Serravalle Sud','A11',35.5,190,.969,'a'],['GN','Badia Al Pino Ovest','A1',362.3,302,.939,'a'],['GN','Montepulciano Ovest','A1',395,335,.899,'a'],['GN','Tevere Ovest','A1',464.7,405,.899,'a'],['GN','Giove Ovest','A1',481.1,421,.999,'a'],['GN','Flaminia Ovest','A1',509.1,449,.84,'a'],['GN','Mascherone Ovest','A1',535.6,475,.899,'a'],['GN','Prenestina Ovest','A1',566.1,506,.909,'a'],['GN','La Macchia Ovest','A1',610.9,551,.959,'a'],['GN','Casilina Ovest','A1',659.5,599,.979,'a'],['GN','Teano Ovest','A1',708.4,648,.969,'a'],
 ['NG','San Nicola Est','A1',737.2,23.3,.943,'a'],['NG','Teano Est','A1',708.4,52.1,.899,'a'],['NG','Casilina Est','A1',659.5,109,.908,'a'],['NG','La Macchia Est','A1',610.9,149,.969,'a'],['NG','Prenestina Est','A1',566.1,195,.959,'a'],['NG','Mascherone Est','A1',535.6,225,.899,'a'],['NG','Flaminia Est','A1',509.1,251,.839,'a'],['NG','Tevere Est','A1',464.7,296,.899,'a'],['NG','Fabro Est','A1',427.8,333,.969,'a'],['NG','Montepulciano Est','A1',395,366,.969,'a'],['NG','Lucignano Est','A1',380.7,383,.84,'a'],['NG','Badia Al Pino Est','A1',362.5,398,.999,'a'],['NG','Bisenzio Est','A1',280.4,481,.999,'a'],['NG','Monte Quiesa Nord (PB)','A11',73.3,550,.899,'x'],['NG','Magra Est (PB)','A12',96.5,603,.949,'x'],['NG','Brugnato Est (PB)','A12',76.8,623,.999,'x']];
 const OLD_TS={a:Date.parse('2026-12-06T12:00'),x:Date.parse('2026-10-15T12:00')};
@@ -38,7 +40,18 @@ function load(){
  }catch(e){}
  return{vehicle:VEHICLE_ID,st:SEED.map((r,i)=>({id:i+1,dir:r[0],name:r[1],ramo:r[2],km:r[3],d:r[4],gpl:null,ts:0,src:'elenco base · prezzo da inserire',ev:[]})),ign:[],log:[],rd:[],trips:[],learn:EMPTY_LEARN(),set:{...DEF},trip:{dir:'GN',pos:0,g:'',b:'',m:.2}};
 }
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Memoria del dispositivo piena: non riesco a salvare i dati.')}};
+function persistLocal(markModified=true,queueCloud=true){
+ try{
+  localStorage.setItem(KEY,JSON.stringify(S));
+  if(markModified&&!cloud.applying){
+   cloud.localUpdatedAt=Date.now();
+   localStorage.setItem(CLOUD_LOCAL_TS_KEY,String(cloud.localUpdatedAt));
+  }
+ }catch(e){alert('Memoria del dispositivo piena: non riesco a salvare i dati.');return false}
+ if(queueCloud&&!cloud.applying&&cloud.user&&cloud.ready)scheduleCloudSync();
+ return true;
+}
+const save=()=>persistLocal(true,true);
 const invalidatePlan=()=>{if($('#res'))$('#res').innerHTML='';if($('#drive'))$('#drive').innerHTML='';if(S?.trip)S.trip.lastPlan=null;};
 const eu=n=>(Number(n)||0).toFixed(2).replace('.',',')+' €',p3=n=>(Number(n)||0).toFixed(3).replace('.',','),
  nk=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)/g,'').replace(/[^a-z0-9]/g,''),
@@ -509,6 +522,211 @@ function learnDashFactor(){
  return value;
 }
 
+/* ---------- sincronizzazione cloud Firebase: stesso utente su PC e telefono ---------- */
+function cloudClone(value){
+ try{return JSON.parse(JSON.stringify(value===undefined?null:value));}catch(e){return null;}
+}
+function cloudArray(value){return Array.isArray(value)?value:[]}
+function cloudUnique(values){return [...new Set(cloudArray(values).filter(Boolean))]}
+function cloudFreshness(x){return Math.max(Number(x?.updatedAt)||0,Number(x?.importedAt)||0,Number(x?.ts)||0,Number(x?.t)||0)}
+function cloudUnion(remote,local,keyFn){
+ const map=new Map();
+ for(const item of cloudArray(remote)){const key=keyFn(item);if(key)map.set(key,cloudClone(item));}
+ for(const item of cloudArray(local)){
+  const key=keyFn(item);if(!key)continue;
+  if(!map.has(key)){map.set(key,cloudClone(item));continue;}
+  const old=map.get(key);map.set(key,cloudFreshness(item)>=cloudFreshness(old)?{...old,...cloudClone(item)}:{...cloudClone(item),...old});
+ }
+ return [...map.values()];
+}
+function cloudStationKey(x){return `${x?.dir||'?'}|${nk(x?.name||'')}|${road(x?.ramo||'')}`}
+function cloudMergeStation(remote,local){
+ const r=remote||{},l=local||{};
+ const rUser=r.priceOwner==='user'&&priceOK(r.gpl),lUser=l.priceOwner==='user'&&priceOK(l.gpl);
+ let newer=cloudFreshness(l)>=cloudFreshness(r)?l:r,older=newer===l?r:l;
+ let merged={...cloudClone(older),...cloudClone(newer)};
+ if(rUser||lUser){
+  const chosen=rUser&&lUser?(Number(l.ts||0)>=Number(r.ts||0)?l:r):(lUser?l:r);
+  merged={...merged,gpl:chosen.gpl,ts:chosen.ts,src:chosen.src,priceOwner:'user'};
+ }
+ // An import from Autostrade can refresh closures, notes and station brand, but must
+ // never replace a user-confirmed price.
+ const imported=Number(l.importedAt||0)>=Number(r.importedAt||0)?l:r;
+ if(Number(imported.importedAt||0)>0){
+  for(const k of ['fuelStation','ev','eventNotes','serviceNotes','unavailable','importedAt','importSource','importHadGpl','importMissingGpl']){
+   if(imported[k]!==undefined)merged[k]=cloudClone(imported[k]);
+  }
+ }
+ merged.importIssues=cloudUnique([...(r.importIssues||[]),...(l.importIssues||[])]);
+ merged.eventNotes=cloudUnique([...(r.eventNotes||[]),...(l.eventNotes||[])]);
+ merged.serviceNotes=cloudUnique([...(r.serviceNotes||[]),...(l.serviceNotes||[])]);
+ merged.ev=Array.isArray(imported.ev)?cloudClone(imported.ev):(merged.ev||[]);
+ // Keep user-defined location fields from the newer record unless missing.
+ for(const k of ['id','dir','name','ramo','km','d'])if(merged[k]===undefined||merged[k]===null)merged[k]=l[k]??r[k];
+ return merged;
+}
+function cloudMergeStations(remote,local){
+ const map=new Map();
+ for(const x of cloudArray(remote)){const k=cloudStationKey(x);if(k!=='?| |')map.set(k,cloudClone(x));}
+ for(const x of cloudArray(local)){const k=cloudStationKey(x);if(!map.has(k))map.set(k,cloudClone(x));else map.set(k,cloudMergeStation(map.get(k),x));}
+ return [...map.values()];
+}
+function cloudMergeLearning(remote,local,localWins){
+ const r=remote||{},l=local||{},winner=localWins?l:r;
+ const samples={};
+ for(const fuel of ['GPL','Benzina'])samples[fuel]=cloudUnion(r.samples?.[fuel],l.samples?.[fuel],x=>x.key||`${x.t||''}|${x.odo||''}|${x.km||''}|${x.cons||''}|${x.L||''}`);
+ const pickAnchor=(a,b)=>{
+  if(!a)return cloudClone(b);if(!b)return cloudClone(a);
+  return Number(b.t||0)>Number(a.t||0)?cloudClone(b):cloudClone(a);
+ };
+ return {
+  ...cloudClone(winner),
+  samples,
+  fullAnchors:{GPL:pickAnchor(r.fullAnchors?.GPL,l.fullAnchors?.GPL),Benzina:pickAnchor(r.fullAnchors?.Benzina,l.fullAnchors?.Benzina)},
+  fuelSinceFull:cloudClone(winner.fuelSinceFull||{}),
+  dashboardSamples:cloudUnion(r.dashboardSamples,l.dashboardSamples,x=>x.key||`${x.t||''}|${x.km||''}|${x.ratio||''}`),
+  comparisons:cloudUnion(r.comparisons,l.comparisons,x=>String(x.t||JSON.stringify(x))),
+  distanceChecks:cloudUnion(r.distanceChecks,l.distanceChecks,x=>String(x.t||JSON.stringify(x))),
+  manualOverride:{...(r.manualOverride||{}),...(l.manualOverride||{})}
+ };
+}
+function cloudMergeState(local,remote,localWins){
+ const l=local||{},r=remote||{},winner=localWins?l:r;
+ return {
+  vehicle:winner.vehicle||l.vehicle||r.vehicle||VEHICLE_ID,
+  set:{...DEF,...cloudClone(winner.set||{})},
+  trip:{dir:'GN',pos:0,g:'',b:'',m:.2,...cloudClone(winner.trip||{})},
+  st:cloudMergeStations(r.st,l.st),
+  ign:cloudUnion(r.ign,l.ign,x=>x.key||`${x.dir||'?'}|${nk(x.name||'')}|${road(x.ramo||'')}|${x.km??''}`),
+  log:cloudUnion(r.log,l.log,x=>x.id||`${x.t||''}|${x.k||''}|${x.f||''}|${x.L||''}|${x.total||''}|${x.w||''}`),
+  rd:cloudUnion(r.rd,l.rd,x=>x.key||`${x.t||''}|${x.seg||''}|${x.pos||''}|${x.g||''}|${x.kind||''}`),
+  trips:cloudUnion(r.trips,l.trips,x=>x.id||`${x.date||''}|${x.dir||''}|${x.routeKm??''}|${x.actualKm??''}|${x.actualSpend??''}|${x.elapsedMinutes??''}|${x.odoKm??''}`),
+  learn:cloudMergeLearning(r.learn,l.learn,localWins)
+ };
+}
+function cloudSplitState(state){
+ const safe=cloudClone(state)||{};
+ const docs={
+  base:{vehicle:safe.vehicle||VEHICLE_ID,set:safe.set||DEF,trip:safe.trip||{}},
+  areas:{st:cloudArray(safe.st),ign:cloudArray(safe.ign)},
+  records:{log:cloudArray(safe.log),rd:cloudArray(safe.rd),trips:cloudArray(safe.trips)},
+  learning:{learn:safe.learn||EMPTY_LEARN()}
+ };
+ for(const [name,data] of Object.entries(docs)){
+  const bytes=new TextEncoder().encode(JSON.stringify(data)).length;
+  if(bytes>850000)throw new Error(`I dati della sezione ${name} occupano ${Math.round(bytes/1024)} KB: oltre il limite prudenziale di sincronizzazione. Esporta prima un backup e riduci lo storico.`);
+ }
+ return docs;
+}
+function cloudJoinDocs(docs){
+ const b=docs.base||{},a=docs.areas||{},r=docs.records||{},l=docs.learning||{};
+ return{vehicle:b.vehicle||VEHICLE_ID,set:b.set||{...DEF},trip:b.trip||{dir:'GN',pos:0,g:'',b:'',m:.2},st:a.st||[],ign:a.ign||[],log:r.log||[],rd:r.rd||[],trips:r.trips||[],learn:l.learn||EMPTY_LEARN()};
+}
+function cloudBackupLocal(){
+ try{
+  if(localStorage.getItem(KEY+'.backup-before-cloud'))return true;
+  const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+'.backup-before-cloud',raw);
+  return true;
+ }catch(e){return false}
+}
+function cloudErrorText(err){
+ const code=String(err?.code||'');
+ if(code.includes('permission-denied'))return 'Accesso a Firestore negato: verifica che le regole pubblicate consentano users/UID/appData/...';
+ if(code.includes('unauthorized-domain'))return 'Dominio non autorizzato in Firebase Authentication. Controlla salhard76.github.io.';
+ if(code.includes('popup-blocked'))return 'Il browser ha bloccato la finestra Google. Consenti i popup per GitHub Pages e riprova.';
+ if(code.includes('network'))return 'Connessione assente o instabile. I dati restano sul dispositivo e verranno sincronizzati quando tornerai online.';
+ return err?.message||'Errore Firebase non specificato.';
+}
+function updateCloudUI(message){
+ const el=$('#cloudStatus');if(!el)return;
+ let text=message||'';
+ if(!text){
+  if(!cloud.ready)text='Connessione a Firebase non ancora disponibile.';
+  else if(!navigator.onLine)text='Sei offline: i dati restano salvati su questo dispositivo.';
+  else if(cloud.syncing)text='Sincronizzazione in corso…';
+  else if(cloud.error)text='Sincronizzazione non riuscita: '+cloud.error;
+  else if(cloud.user)text=`Connesso come ${cloud.user.email||'account Google'}. ${cloud.lastSync?'Ultima sincronizzazione: '+new Date(cloud.lastSync).toLocaleString('it-IT'): 'Preparazione della sincronizzazione…'}`;
+  else text='Non hai ancora effettuato l’accesso. I dati restano solo su questo dispositivo.';
+ }
+ el.textContent=text;
+ const login=$('#cloudLogin'),sync=$('#cloudSync'),logout=$('#cloudLogout');
+ if(login)login.hidden=!!cloud.user;
+ if(sync)sync.hidden=!cloud.user;
+ if(logout)logout.hidden=!cloud.user;
+ if(sync)sync.disabled=!cloud.ready||cloud.syncing||!navigator.onLine;
+}
+function scheduleCloudSync(delay=1200){
+ if(!cloud.user||!cloud.ready||cloud.applying)return;
+ cloud.dirty=true;
+ if(cloud.timer)clearTimeout(cloud.timer);
+ cloud.timer=setTimeout(()=>syncCloudNow(),delay);
+}
+async function syncCloudNow(){
+ if(!cloud.ready||!cloud.user)return;
+ if(!navigator.onLine){cloud.dirty=true;updateCloudUI('Sei offline: le modifiche sono conservate sul dispositivo e saranno sincronizzate al ritorno della connessione.');return}
+ if(cloud.syncing){cloud.dirty=true;return}
+ cloud.syncing=true;cloud.dirty=false;updateCloudUI('Sincronizzazione in corso…');
+ const startState=cloudClone(S),startLocalTs=Number(localStorage.getItem(CLOUD_LOCAL_TS_KEY)||0);
+ const uid=cloud.user.uid,baseRef=cloud.db.collection('users').doc(uid).collection('appData').doc('base'),areasRef=cloud.db.collection('users').doc(uid).collection('appData').doc('areas'),recordsRef=cloud.db.collection('users').doc(uid).collection('appData').doc('records'),learningRef=cloud.db.collection('users').doc(uid).collection('appData').doc('learning');
+ try{
+  cloudBackupLocal();
+  let mergedState=null,stamp=Date.now();
+  await cloud.db.runTransaction(async tx=>{
+   const snaps=await Promise.all([tx.get(baseRef),tx.get(areasRef),tx.get(recordsRef),tx.get(learningRef)]);
+   const names=['base','areas','records','learning'],remoteDocs={},times=[];
+   snaps.forEach((snap,i)=>{remoteDocs[names[i]]=snap.exists?snap.data():null;if(snap.exists)times.push(Number(snap.data().updatedAt)||0)});
+   const remoteExists=snaps.some(x=>x.exists),remoteUpdatedAt=Math.max(0,...times);
+   const remoteState=cloudJoinDocs(remoteDocs);
+   const activeTrip=state=>!!(state?.log?.length||state?.trip?.initialEstimate||Number(state?.trip?.pos)>0||Number(state?.trip?.g)>0||Number(state?.trip?.b)>0);
+   const hasCustomSettings=state=>Object.keys(DEF).some(k=>Number(state?.set?.[k])!==Number(DEF[k]));
+   const localHasTrip=activeTrip(startState),remoteHasTrip=activeTrip(remoteState);
+   const localCustom=hasCustomSettings(startState),remoteCustom=hasCustomSettings(remoteState);
+   const localWins=!remoteExists||startLocalTs>remoteUpdatedAt||(localHasTrip&&!remoteHasTrip)||(localCustom&&!remoteCustom);
+   mergedState=cloudMergeState(startState,remoteState,localWins);
+   const docs=cloudSplitState(mergedState);stamp=Date.now();
+   for(const [name,ref] of Object.entries({base:baseRef,areas:areasRef,records:recordsRef,learning:learningRef}))
+    tx.set(ref,{...docs[name],schemaVersion:1,updatedAt:stamp});
+  });
+  // If the user changed data while the transaction was running, merge that live
+  // state as local-newer and schedule a second write rather than discarding it.
+  if(cloud.dirty){mergedState=cloudMergeState(cloudClone(S),mergedState,true);}
+  cloud.applying=true;try{S=mergedState;persistLocal(false,false);const localStampAfterSync=cloud.dirty?Math.max(Date.now(),stamp+1):stamp;localStorage.setItem(CLOUD_LOCAL_TS_KEY,String(localStampAfterSync));cloud.localUpdatedAt=localStampAfterSync;}finally{cloud.applying=false;}
+  cloud.lastSync=stamp;cloud.error='';
+  updateCloudUI(cloud.dirty?'Dati aggiornati; completo la sincronizzazione delle ultime modifiche…':null);
+ }catch(err){
+  cloud.error=cloudErrorText(err);updateCloudUI('Sincronizzazione non riuscita: '+cloud.error);
+ }finally{
+  cloud.syncing=false;
+  if(cloud.dirty&&cloud.user&&navigator.onLine)scheduleCloudSync(500);
+  else updateCloudUI();
+ }
+}
+async function initCloud(){
+ const cfg=window.GPL_FIREBASE_CONFIG;
+ const status=$('#cloudStatus');
+ if(!cfg||!window.firebase){updateCloudUI('Firebase non disponibile. Controlla la connessione e il caricamento degli SDK.');return}
+ try{
+  cloud.app=window.firebase.apps.length?window.firebase.app():window.firebase.initializeApp(cfg);
+  cloud.auth=window.firebase.auth();cloud.db=window.firebase.firestore();cloud.ready=true;
+  cloud.localUpdatedAt=Number(localStorage.getItem(CLOUD_LOCAL_TS_KEY)||0);
+  await cloud.auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
+  $('#cloudLogin')?.addEventListener('click',async()=>{
+   try{const provider=new window.firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await cloud.auth.signInWithPopup(provider)}
+   catch(err){if(err?.code==='auth/popup-blocked'){try{await cloud.auth.signInWithRedirect(new window.firebase.auth.GoogleAuthProvider())}catch(e){updateCloudUI('Accesso Google non riuscito: '+cloudErrorText(e))}}else if(err?.code!=='auth/popup-closed-by-user')updateCloudUI('Accesso Google non riuscito: '+cloudErrorText(err))}
+  });
+  $('#cloudSync')?.addEventListener('click',()=>syncCloudNow());
+  $('#cloudLogout')?.addEventListener('click',async()=>{if(!confirm('Uscire dall’account Google? I dati resteranno salvati su questo dispositivo.'))return;try{await cloud.auth.signOut()}catch(e){updateCloudUI('Uscita non riuscita: '+cloudErrorText(e))}});
+  cloud.auth.onAuthStateChanged(async user=>{
+   cloud.user=user||null;updateCloudUI();
+   if(user){await syncCloudNow();}
+  });
+  cloud.auth.getRedirectResult().catch(err=>updateCloudUI('Accesso Google non riuscito: '+cloudErrorText(err)));
+  window.addEventListener('online',()=>{updateCloudUI();if(cloud.user)scheduleCloudSync(200)});
+  window.addEventListener('offline',()=>updateCloudUI());
+  updateCloudUI('Firebase pronto. Accedi con Google per sincronizzare i dati fra PC e telefono.');
+ }catch(err){cloud.ready=false;updateCloudUI('Configurazione Firebase non riuscita: '+cloudErrorText(err));}
+}
+
 /* ---------- interfaccia ---------- */
 function calc(){
  const t=S.trip,g=num($('#ig').value);t.pos=num($('#ip').value)||0;t.m=num($('#im').value)||.2;t.b=num($('#ib').value)||0;const startOdo=optNum($('#io').value);if(Number.isFinite(startOdo)&&startOdo>0)t.startOdo=startOdo;
@@ -698,6 +916,6 @@ function init(){
   summary.dir=S.trip.dir;summary.initialEstimate=S.trip.initialEstimate||null;S.trips.push(summary);S.log=[];S.rd=[];S.trip.pos=0;S.trip.g='';S.trip.b='';S.trip.initialEstimate=null;S.trip.lastPlan=null;S.trip.startOdo=null;$('#endOdo').value='';$('#endG').value='';$('#endB').value='';$('#endElapsed').value='';$('#endDriving').value='';save();invalidatePlan();render()
  };
  $('#csv').onclick=()=>{const cols=['data','carburante','litri','prezzo_eur_l','totale_eur','dove','contachilometri','pieno','prezzo_riferimento_eur_l','km_percorso_da_ultimo_rifornimento','km_contachilometri_da_ultimo_rifornimento','sosta_prevista','distanza_prevista_km','litri_previsti','autonomia_gpl_prevista_all_arrivo_km','autonomia_gpl_reale_all_arrivo_km','autonomia_benzina_prevista_all_arrivo_km','autonomia_benzina_reale_all_arrivo_km'];const rows=S.log.map(x=>{const c=S.learn.comparisons.find(y=>y.t===x.comparison);return[new Date(x.t).toISOString(),x.f,x.L,x.p,costOf(x),x.w,x.odo??'',x.full?'si':'no',x.quote??'',x.routeDelta??'',x.odometerDelta??'',c?.plannedStation??'',c?.plannedDistance??'',c?.plannedLitres??'',c?.predictedArrivalG??'',c?.actualArrivalG??'',c?.predictedArrivalB??'',c?.actualArrivalB??''].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')});const csv=[cols.join(';'),...rows].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rifornimenti-e-confronto-stime.csv';a.click();URL.revokeObjectURL(a.href)};
- tab('piano');render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ tab('piano');render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});initCloud();
 }
 init();

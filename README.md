@@ -1,4 +1,51 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.6.0)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.7.0)
+
+PWA installabile per pianificare le soste GPL sulla tratta Genova ⇄ Napoli. La versione 2.7.0 aggiunge l'accesso Google e la sincronizzazione privata dei dati tramite Firebase Authentication e Cloud Firestore.
+
+## Configurazione Firebase già predisposta
+
+Il pacchetto contiene `firebase-config.js` con i parametri pubblici dell'app Web Firebase `gpl-autostrada-sandero`. I parametri di configurazione Web non sono password né chiavi di servizio. La protezione dei dati dipende dall'autenticazione e dalle regole Firestore, non dal nascondere la configurazione client.
+
+Nel progetto Firebase devono essere già stati completati:
+- Provider Google abilitato in Authentication.
+- Dominio autorizzato `salhard76.github.io`.
+- Cloud Firestore creato in regione `europe-west8` (Milano).
+- Regole pubblicate che limitano l'accesso a `users/{userId}/...` quando `request.auth.uid == userId`.
+
+### Regole Firestore richieste
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
+```
+
+## Accesso e sincronizzazione
+
+1. Aggiorna il repository GitHub Pages sostituendo i file con quelli di questo pacchetto, mantenendo lo stesso percorso e lo stesso indirizzo.
+2. Apri `https://salhard76.github.io/gpl-autostrada-sandero/`.
+3. Vai nella scheda **Auto** e premi **Accedi con Google**. Usa lo stesso account su PC e Samsung.
+4. Al primo accesso viene creato un backup locale della chiave `gplapp.v1` (chiave `gplapp.v1.backup-before-cloud`) e i dati locali vengono uniti ai dati Firestore.
+5. Dopo l'accesso le modifiche vengono sincronizzate automaticamente; il pulsante **Sincronizza ora** consente di forzare l'aggiornamento.
+
+La sincronizzazione utilizza quattro documenti separati sotto `users/{uid}/appData/`: `base`, `areas`, `records` e `learning`. Il codice controlla la dimensione prima dell'invio per restare sotto un limite prudenziale rispetto al massimo Firestore di 1 MiB per documento. Se il dispositivo è offline, i dati restano in `localStorage` e la sincronizzazione riprende quando la connessione ritorna.
+
+### Strategia di fusione dati
+
+- Le aree vengono unite per direzione, nome e ramo; i prezzi con `priceOwner: user` mantengono priorità sui prezzi importati.
+- Registro, rilevazioni, viaggi e campioni di apprendimento vengono uniti evitando i duplicati identificabili.
+- Impostazioni e viaggio in corso scelgono la versione più recente in base alla marca temporale locale e cloud.
+- Prima della fusione viene conservata una copia locale di sicurezza. Non eliminare i dati del browser durante l'aggiornamento.
+
+**Nota:** Firebase sincronizza i dati dell'app tra dispositivi che accedono con lo stesso account Google; non modifica automaticamente il contenuto del repository GitHub. Gli SDK Firebase vengono caricati da `www.gstatic.com`, quindi il primo accesso e la sincronizzazione richiedono una connessione Internet.
+
+---
+
 
 PWA per pianificare le soste GPL sulla tratta Genova ⇄ Napoli, configurata per **Dacia Sandero Stepway Extreme MY25 Eco-G 120**. È una web app installabile; dati, prezzi, impostazioni, confronti e registro restano nel browser del telefono.
 
