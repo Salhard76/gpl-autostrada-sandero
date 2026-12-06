@@ -1,0 +1,51 @@
+## 2.5.0 — 6 dicembre 2026
+- Alla chiusura del viaggio è possibile registrare la durata totale in formato HH:MM, soste comprese.
+- Aggiunta la durata facoltativa di guida effettiva per calcolare anche la media durante la marcia.
+- Lo storico confronta distanza, durata, media complessiva km/h e media in marcia, indicando se la distanza deriva dal contachilometri o dal percorso stimato.
+- La durata e le medie sono memorizzate come dati di apprendimento contestuale; non modificano automaticamente i consumi appresi dai rifornimenti.
+- Aggiornata la cache PWA.
+
+# CHANGELOG
+
+## 2.4.0
+- Aggiunta la chiusura viaggio con lettura facoltativa delle autonomie GPL e benzina residue dal cruscotto.
+- Ricostruzione dei litri consumati tramite bilancio iniziale + rifornimenti registrati − residuo finale; confronto con i litri previsti dal piano.
+- Distinte le quantità rifornite da quelle consumate e la spesa pagata dal valore del carburante effettivamente utilizzato.
+- Uso dei parametri congelati al preventivo iniziale per confrontare previsione e consuntivo in modo coerente.
+- Aggiunta la possibilità di indicare i km percorsi specificamente a GPL o benzina tra due pieni, per non attribuire automaticamente tutti i km a un solo carburante quando si alternano.
+- Aggiornata la cache PWA.
+
+## 2.3.0 — 6 dicembre 2026
+- Introdotto il confronto persistente tra stima e realtà per ogni rifornimento GPL: area e distanza previste rispetto a quelle effettive, litri pianificati rispetto ai litri erogati, prezzo di riferimento rispetto al prezzo pagato e autonomia GPL prevista rispetto a quella letta all'arrivo.
+- Aggiunta la lettura facoltativa dell'autonomia GPL/benzina all'arrivo, prima del rifornimento, per misurare lo scarto tra previsione e cruscotto.
+- Aggiunto il confronto tra km di percorso e km del contachilometri, inserendo la lettura iniziale e quella finale del viaggio e, quando disponibili, le letture ad ogni rifornimento.
+- Alla chiusura del viaggio viene archiviato il confronto tra spesa carburante preventivata e spesa effettivamente registrata, litri GPL/benzina e distanza.
+- Corretto l'apprendimento pieno-pieno: i litri dei rabbocchi parziali fra due pieni vengono sommati al rifornimento finale, senza sottostimare i consumi.
+- I consumi appresi usano la mediana degli ultimi 7 intervalli validi; una singola rilevazione non modifica il modello e le impostazioni manuali restano prioritarie.
+- Esteso il CSV con i dati di confronto disponibili e le letture chilometriche.
+- Aggiornata la cache PWA per distribuire i nuovi file.
+
+## 2.2.0 — 6 dicembre 2026
+- Nuovo criterio per la prima sosta: sceglie il prezzo GPL più basso tra le aree aperte raggiungibili entro la finestra prudenziale, senza usare la riserva GPL.
+- Visualizza in modo esplicito la distanza prudenziale, la sosta consigliata e le alternative ordinate per prezzo.
+- La simulazione completa mantiene come prima fermata l'area scelta nella finestra sicura.
+- Il pulsante della sosta consigliata apre il registro già posizionato sull'area e precompila una quantità indicativa.
+- Il registro chiede litri effettivi e totale pagato; ricava il prezzo effettivo €/L.
+- Dopo il rifornimento avanza la posizione e aggiorna le autonomie stimate. Le letture reali del cruscotto, se inserite, prevalgono.
+- Il prezzo GPL realmente pagato aggiorna anche il prezzo dell'area, con data e fonte di rifornimento registrato.
+- Il registro e il CSV includono il totale effettivamente pagato, mantenendo compatibilità con i vecchi record.
+- Corretta la proiezione della benzina: il residuo non viene sottratto per i km percorsi a GPL, ma solo per l’eventuale supporto necessario quando il GPL non copre la tratta.
+
+## 2.1.1 — 6 dicembre 2026
+- Corretto il serbatoio GPL sulla base della targhetta fotografata: STAKO T65006212, 62 L lordi e 49 L dichiarati all’80%.
+- Impostati 49 L come volume caricabile prudenziale per la Dacia Sandero.
+- Migrazione automatica del precedente valore predefinito 39,7 L a 49 L.
+
+## 2.1.0 — 6 dicembre 2026
+- Profilo iniziale dedicato a Dacia Sandero Stepway Extreme MY25 Eco-G 120.
+- Consumi di riferimento aggiornati e margine autostradale predefinito al 20%.
+- Importazione di prezzi da Autostrade.it e Prezzi Benzina.
+- Migliorata la gestione della riserva, delle chiusure, della benzina come supporto e del passaggio a Google Maps.
+
+## Limite Android Auto
+La PWA non è un'app Android Auto autonoma. Il collegamento alla sosta apre Google Maps per trasferire la destinazione al navigatore. Per comparire direttamente nel launcher Android Auto occorre una companion app Android nativa, compatibile con le categorie ammesse e con la revisione Google Play.

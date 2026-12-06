@@ -1,0 +1,305 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+let code=fs.readFileSync(__dirname+'/app.js','utf8').replace(/\ninit\(\);\s*$/,'');
+code += `\nglobalThis.TEST={S,parse,parseAutostrade,parseLoose,closedDuring,plan,estimateD,directionFromText,priceOK,hasNum,mapsDirectionsUrl,DEF,LIMITS,matchStation,recommendNextStop,projectAfterRefuel,costOf,recordFullFill,learnedValue,updateLearnedConsumption,median,applyImportedPrice,makeRefuelComparison,parseDuration,summarizeTrip,recordDistanceCheck,learnDashFactor};`;
+const ctx={localStorage:{getItem(){return null},setItem(){}},console,Date,Math,Number,String,Array,Float64Array,Int32Array,Uint8Array,Float32Array,Map,Set,JSON,RegExp,Promise};
+vm.createContext(ctx);vm.runInContext(code,ctx);
+const t=ctx.TEST;
+
+// Sandero profile defaults.
+assert.strictEqual(t.DEF.cons,7.2);
+assert.strictEqual(t.DEF.consB,5.7);
+assert.strictEqual(t.DEF.cap,49);
+assert.strictEqual(t.DEF.c,1);
+
+// Autostrade list copied as text.
+const auto=`RIVIERA SUD\nAutostrada: A12\nDirezione Livorno, al km 48,7\nGPL: € 0,899\n\nMAGRA OVEST\nAutostrada: A12\nDirezione Livorno, al km 96,5\nGPL: € 0.879`;
+const parsed=t.parse(auto);
+assert.strictEqual(parsed.length,2);
+assert.strictEqual(parsed[0].gpl,0.899);
+assert.strictEqual(parsed[0].km,48.7);
+assert.strictEqual(parsed[0].dir,'GN');
+
+// Prezzi Benzina-style pasted list.
+const pb=`Area di servizio Nuova\nA1 km 123,4 - Direzione Sud\nGPL\n0,849 €/l`;
+const parsedPB=t.parse(pb);
+assert(parsedPB.some(x=>x.gpl===0.849));
+assert.strictEqual(parsedPB.find(x=>x.gpl===0.849).dir,'GN');
+const pbTwo=`Area di servizio Magra Ovest\nA12 km 96,5\nDirezione Livorno\nBenzina 1,899 €/L\nGPL\n0,899 €/L\n\nArea di servizio Brugnato Est\nA12 km 76,8\nDirezione Genova\nGPL\n0,999 €/L`;
+const pbTwoParsed=t.parse(pbTwo);
+assert(pbTwoParsed.some(x=>x.name==='Area di servizio Magra Ovest'&&x.gpl===0.899&&x.dir==='GN'));
+assert(pbTwoParsed.some(x=>x.name==='Area di servizio Brugnato Est'&&x.gpl===0.999&&x.dir==='NG'));
+assert(!pbTwoParsed.some(x=>x.gpl===1.899),'Parser must not treat petrol price as GPL price');
+
+// Direction recognition and safety against ambiguous station association.
+assert.strictEqual(t.directionFromText('Direzione Genova'),'NG');
+assert.strictEqual(t.directionFromText('Direzione Napoli'),'GN');
+t.S.st=[{id:1,dir:'GN',name:'Magra Ovest',ramo:'A12',km:96.5,d:98},{id:2,dir:'NG',name:'Magra Ovest',ramo:'A12',km:96.5,d:603}];
+assert.strictEqual(t.matchStation({name:'Magra Ovest',ramo:'A12',km:96.5},null),null,'No direction must not bind to the wrong carriageway');
+assert.strictEqual(t.matchStation({name:'Magra Ovest',ramo:'A12',km:96.5},'NG').id,2);
+
+// Overnight closure interval.
+const eventStation={ev:[[22,0,6,0,'2026-12-06','2026-12-06']]};
+assert(t.closedDuring(eventStation,new Date('2026-12-06T23:00:00'),new Date('2026-12-07T00:00:00')));
+
+// A closed stop must be removed from the planner; the later open stop remains usable.
+t.S.set={...t.DEF,cap:40,cons:7.2,consB:5.7,pB:1.9,c:1,res:0,bRes:0,pen:0,v:100,pD:0};
+t.S.st=[
+ {id:11,dir:'GN',name:'Area chiusa',ramo:'A1',km:100,d:100,gpl:.8,ts:Date.now(),src:'test',ev:[[0,0,23,59,'2026-12-06','2026-12-06']]},
+ {id:12,dir:'GN',name:'Area aperta',ramo:'A1',km:250,d:250,gpl:.9,ts:Date.now(),src:'test',ev:[]}
+];
+const closurePlan=t.plan({dir:'GN',pos:0,g:100,b:200,m:.2,dep:+new Date('2026-12-06T12:00:00')});
+assert(!closurePlan.impossible);
+assert(closurePlan.stops.some(x=>x.s.id===12));
+assert(!closurePlan.stops.some(x=>x.s.id===11));
+
+// Petrol autonomy is cumulative and cannot be re-used on several legs.
+t.S.set={...t.DEF,cap:32,cons:9,consB:7,pB:1.9,c:1,res:0,bRes:0,pen:0,v:100,pD:0};
+t.S.st=[
+ {id:101,dir:'GN',name:'A',ramo:'A1',km:100,d:100,gpl:.8,ts:Date.now(),src:'test',ev:[]},
+ {id:102,dir:'GN',name:'B',ramo:'A1',km:300,d:300,gpl:.8,ts:Date.now(),src:'test',ev:[]}
+];
+const impossible=t.plan({dir:'GN',pos:0,g:0,b:100,m:0,dep:+new Date('2026-12-06T12:00:00')});
+assert(impossible.impossible,'Petrol autonomy must not be re-used across route legs');
+
+// Google Maps hand-off resolves to a driving directions URL.
+const mapUrl=t.mapsDirectionsUrl({name:'Area Test',ramo:'A1',km:250,dir:'GN'});
+assert(mapUrl.startsWith('https://www.google.com/maps/dir/?api=1&destination='));
+assert(mapUrl.includes('travelmode=driving'));
+
+// Legacy saved defaults are migrated from the old generic vehicle setup, and its seeded example prices are removed.
+const oldState={
+ st:[{id:1,dir:'GN',name:'Riviera Sud',ramo:'A12',km:48.7,d:50.5,gpl:.989,ts:Date.parse('2026-12-06T12:00'),src:'autostrade',ev:[]}],
+ ign:[],log:[],rd:[],trips:[],set:{cap:32,cons:9,consB:7,pB:1.9,c:1.15,res:40,bRes:80,pen:3,v:100,pD:0},trip:{dir:'GN',pos:0,g:'',b:'',m:.1}
+};
+let migrationCode=fs.readFileSync(__dirname+'/app.js','utf8').replace(/\ninit\(\);\s*$/,'');
+migrationCode+='\nglobalThis.MIG={S};';
+const migrationCtx={localStorage:{getItem(){return JSON.stringify(oldState)},setItem(){}},console,Date,Math,Number,String,Array,Float64Array,Int32Array,Uint8Array,Float32Array,Map,Set,JSON,RegExp,Promise};
+vm.createContext(migrationCtx);vm.runInContext(migrationCode,migrationCtx);
+assert.strictEqual(migrationCtx.MIG.S.set.cons,7.2);
+assert.strictEqual(migrationCtx.MIG.S.set.cap,49);
+assert.strictEqual(migrationCtx.MIG.S.trip.m,.2);
+assert.strictEqual(migrationCtx.MIG.S.st[0].gpl,null,'Old preloaded example price must be removed');
+
+// The v2.1.0 tank default is migrated to the label-confirmed STAKO value.
+const oldTankState={st:[],set:{cap:39.7,cons:7.2,consB:5.7,c:1},trip:{dir:'GN',pos:0,g:'',b:'',m:.2}};
+const tankMigrationCtx={localStorage:{getItem(){return JSON.stringify(oldTankState)},setItem(){}},console,Date,Math,Number,String,Array,Float64Array,Int32Array,Uint8Array,Float32Array,Map,Set,JSON,RegExp,Promise};
+vm.createContext(tankMigrationCtx);vm.runInContext(migrationCode,tankMigrationCtx);
+assert.strictEqual(tankMigrationCtx.MIG.S.set.cap,49,'Old default tank capacity must migrate to 49 L');
+
+// Fuel-specific distance overrides total odometer interval for mixed bi-fuel use.
+t.S.learn={samples:{GPL:[],Benzina:[]},fullAnchors:{GPL:null,Benzina:null},fuelSinceFull:{GPL:0,Benzina:0},dashboardSamples:[],manualOverride:{cons:false,consB:false,c:false},comparisons:[],distanceChecks:[]};
+t.recordFullFill('GPL',35,10000,true);
+t.recordFullFill('GPL',5,10100,false);
+const specificSample=t.recordFullFill('GPL',8,10200,true,150);
+assert(specificSample.learned);
+assert.strictEqual(specificSample.sample.km,150,'Use entered GPL-only distance, not full odometer interval');
+assert.strictEqual(specificSample.sample.odometerKm,200);
+assert.strictEqual(specificSample.sample.distanceSource,'km specifici del carburante');
+assert(Math.abs(specificSample.sample.cons-(5+8)/150*100)<0.005);
+
+
+// Trip close reconstructs fuel consumed from initial range + refuels - final range,
+// keeping refuel spend separate and comparing forecasted vs reconstructed liters.
+const tripBalance=t.summarizeTrip({
+ log:[{t:110,f:'GPL',L:30,total:30,p:1},{t:120,f:'Benzina',L:5,total:9.5,p:1.9}],
+ initialEstimate:{at:100,spend:50,startPos:0,routeKm:500,g:390,b:200,hasStartB:true,cons:7.2,consB:5.7,c:1,
+  estimatedGplLitres:36,estimatedPetrolLitres:3,estimatedGplKm:450,estimatedPetrolKm:50},
+ startOdo:25000,endOdo:25500,startPos:0,endPos:500,finalG:100,finalB:100
+});
+assert(Math.abs(tripBalance.gplConsumed-(390*7.2/100+30-100*7.2/100))<1e-8);
+assert(Math.abs(tripBalance.petrolConsumed-(200*5.7/100+5-100*5.7/100))<1e-8);
+assert.strictEqual(tripBalance.gplRefilled,30);
+assert.strictEqual(tripBalance.petrolRefilled,5);
+assert.strictEqual(tripBalance.actualSpend,39.5);
+assert.strictEqual(tripBalance.actualKm,500);
+assert.strictEqual(tripBalance.estimatedGplLitres,36);
+assert.strictEqual(tripBalance.estimatedPetrolLitres,3);
+const noFinalDash=t.summarizeTrip({log:[],initialEstimate:{at:1,spend:10,startPos:0,routeKm:100,g:300,b:null,hasStartB:false,cons:7.2,consB:5.7,c:1,estimatedGplLitres:8},startPos:0,endPos:100});
+assert.strictEqual(noFinalDash.gplConsumed,null,'Without final dash range the app must not fabricate actual consumption');
+assert.strictEqual(noFinalDash.petrolConsumed,null);
+const inconsistentBalance=t.summarizeTrip({log:[],initialEstimate:{at:1,spend:10,startPos:0,routeKm:100,g:100,b:null,hasStartB:false,cons:7.2,consB:5.7,c:1,estimatedGplLitres:8},startPos:0,endPos:100,finalG:500});
+assert.strictEqual(inconsistentBalance.gplConsumed,null,'Impossible negative balance must be withheld rather than reported');
+
+
+// The displayed autonomy is converted into a safe planning window: 390 km on the dash,
+// +20% motorway margin and 40 km reserve leave a 285 km search window.
+t.S.set={...t.DEF,cap:49,cons:7.2,consB:5.7,res:40,bRes:80,c:1,v:100,pen:3,pD:0};
+t.S.st=[
+ {id:201,dir:'GN',name:'Area 100',ramo:'A1',km:100,d:100,gpl:.99,ts:Date.now(),src:'test',ev:[]},
+ {id:202,dir:'GN',name:'Area migliore',ramo:'A1',km:250,d:250,gpl:.80,ts:Date.now(),src:'test',ev:[]},
+ {id:203,dir:'GN',name:'Area fuori finestra',ramo:'A1',km:290,d:290,gpl:.70,ts:Date.now(),src:'test',ev:[]},
+ {id:204,dir:'GN',name:'Area chiusa economica',ramo:'A1',km:200,d:200,gpl:.60,ts:Date.now(),src:'test',ev:[[0,0,23,59,'2030-01-01','2030-01-01']]}
+];
+const rec=t.recommendNextStop({dir:'GN',pos:0,g:390,b:200,m:.2,dep:+new Date('2030-01-01T10:00:00')});
+assert(Math.abs(rec.safeKm-285)<1e-8,'390 dash-km should yield a 285 km safe search window');
+assert.strictEqual(rec.best.s.id,202,'Choose the lowest GPL price among open stations inside the safety window');
+assert(!rec.candidates.some(x=>x.s.id===203),'A cheaper station beyond the safety window must not be offered');
+assert(!rec.candidates.some(x=>x.s.id===204),'A closed station must not be recommended');
+assert.strictEqual(rec.candidates[1].s.id,201,'Show the next best reachable option as an alternative');
+
+// The full route planner must keep the recommended cheapest safe station as the first stop.
+const preferredPlan=t.plan({dir:'GN',pos:0,g:390,b:200,m:.2,dep:+new Date('2030-01-01T10:00:00'),firstStopId:202});
+assert(!preferredPlan.impossible,'A reachable first stop should remain plannable');
+assert.strictEqual(preferredPlan.stops[0].s.id,202,'The full route plan must start at the recommended safe-price station');
+
+// When a stop is registered, the app subtracts the travelled section and adds the actual litres.
+const updated=t.projectAfterRefuel({pos:0,g:390,b:250},{fuel:'GPL',L:38,station:{d:200},inTrip:true,cons:7.2,consB:5.7,c:1,m:.2});
+assert.strictEqual(updated.pos,200);
+assert.strictEqual(updated.g,678,'Estimated dash GPL range must reflect the distance driven and liters added');
+assert.strictEqual(updated.b,250,'When the journey leg is covered by GPL, the petrol range must not be reduced as if both fuels were used');
+const actualReadings=t.projectAfterRefuel({pos:0,g:390,b:250},{fuel:'GPL',L:38,station:{d:200},inTrip:true,cons:7.2,consB:5.7,c:1,m:.2,gAfter:710,bAfter:55});
+assert.strictEqual(actualReadings.g,710,'A real dashboard reading takes precedence over the projection');
+assert.strictEqual(actualReadings.b,55);
+assert.strictEqual(t.costOf({L:38,p:.9,total:34.2}),34.2,'Use actual amount paid when available');
+assert.strictEqual(t.costOf({L:38,p:.9}),34.2,'Keep compatibility with old refuel records');
+
+// User-entered/refuel prices have priority over imported lists unless the user explicitly allows overwrite.
+const personal={gpl:.879,ts:100,src:'prezzo pagato da te',priceOwner:'user'};
+assert.strictEqual(t.applyImportedPrice(personal,.999,'Autostrade.it',200,false),'protected');
+assert.strictEqual(personal.gpl,.879,'An imported list must not overwrite a personally confirmed price');
+assert.strictEqual(personal.lastImported.gpl,.999,'The latest imported quote can be retained separately');
+assert.strictEqual(t.applyImportedPrice(personal,.999,'Autostrade.it',300,true),'updated');
+assert.strictEqual(personal.gpl,.999,'An explicit user-authorized import can overwrite the personal price');
+assert.strictEqual(personal.priceOwner,'imported');
+
+// Two consecutive full-to-full readings, using odometer values, learn the Sandero's real GPL consumption.
+t.S.learn={samples:{GPL:[],Benzina:[]},fullAnchors:{GPL:null,Benzina:null},manualOverride:{cons:false,consB:false}};
+t.S.set={...t.DEF,cons:7.2,consB:5.7};
+let full=t.recordFullFill('GPL',35,50000);
+assert.strictEqual(full.learned,false,'First full tank establishes the baseline');
+full=t.recordFullFill('GPL',144,52000);
+assert.strictEqual(full.learned,true);
+assert.strictEqual(full.sample.cons,7.2);
+full=t.recordFullFill('GPL',35,52500);
+assert.strictEqual(full.learned,true);
+assert.strictEqual(t.S.learn.samples.GPL.length,2);
+assert.strictEqual(t.S.set.cons,7.1,'Median of two valid full-to-full samples is their midpoint');
+
+// A manual consumption value is not silently overridden by automatic learning.
+t.S.learn.manualOverride.cons=true;
+t.recordFullFill('GPL',70,53500); // 7 L/100 km sample
+assert.strictEqual(t.S.set.cons,7.1,'Manual setting remains authoritative');
+t.S.learn.manualOverride.cons=false;
+t.updateLearnedConsumption('GPL');
+assert.strictEqual(t.S.set.cons,7);
+
+// Implausible full-to-full observations are rejected and do not contaminate the learned model.
+const beforeSamples=t.S.learn.samples.GPL.length;
+const rejected=t.recordFullFill('GPL',2,53510);
+assert.strictEqual(rejected.learned,false);
+assert.strictEqual(t.S.learn.samples.GPL.length,beforeSamples);
+
+
+// Partial top-ups between full fills must be included in the observed consumption.
+t.S.learn={samples:{GPL:[],Benzina:[]},fullAnchors:{GPL:null,Benzina:null},fuelSinceFull:{GPL:0,Benzina:0},manualOverride:{cons:false,consB:false},comparisons:[],distanceChecks:[]};
+t.S.set={...t.DEF,cons:7.2,consB:5.7};
+t.recordFullFill('GPL',40,10000,true); // first complete fill = baseline
+t.recordFullFill('GPL',10,10100,false); // partial top-up
+t.recordFullFill('GPL',5,10200,false);  // second partial top-up
+const partialResult=t.recordFullFill('GPL',27,10500,true); // total consumed fuel represented by fills = 42 L / 500 km
+assert.strictEqual(partialResult.learned,true);
+assert.strictEqual(partialResult.sample.L,42);
+assert.strictEqual(partialResult.sample.cons,8.4);
+assert.strictEqual(partialResult.sample.includesPartialFills,true);
+
+// The prediction-vs-reality record compares station, route distance, litres, price and arrival range.
+const compare=t.makeRefuelComparison({pos:20,dashB:250,margin:.2,recommended:{name:'Area prevista',distance:150,price:.899,litres:25,cost:22.475,arrivalDash:110}},
+ {fuel:'GPL',litres:27,total:24.3,paidPrice:.9,station:{name:'Area effettiva',d:180,gpl:.92},actualArrivalG:95,actualArrivalB:180});
+assert.strictEqual(compare.distanceDelta,10);
+assert.strictEqual(compare.litresDelta,2);
+assert.strictEqual(compare.priceDelta,-.02);
+assert.strictEqual(compare.arrivalGDelta,-15);
+assert.strictEqual(compare.actualCostAtQuote,24.84);
+assert.strictEqual(compare.savingVsQuote,.54);
+assert.strictEqual(compare.predictedArrivalB,70);
+assert.strictEqual(compare.arrivalBDelta,110);
+
+// Route/odometer comparisons are stored only when both values are available and plausible.
+t.S.log=[{odo:10000,pos:20}];
+const distanceCheck=t.recordDistanceCheck(10163,180);
+assert.strictEqual(distanceCheck.odometerKm,163);
+assert.strictEqual(distanceCheck.routeKm,160);
+assert.strictEqual(distanceCheck.delta,3);
+
+// Closed-trip analytics compare planned and paid fuel totals, and retain odometer distance if supplied.
+const tripSummary=t.summarizeTrip({log:[{f:'GPL',L:30,total:27,p:.9},{f:'Benzina',L:5,total:9.5,p:1.9}],initialEstimate:{spend:35},startOdo:10000,endOdo:10704,startPos:0,endPos:701});
+assert.strictEqual(tripSummary.actualSpend,36.5);
+assert.strictEqual(tripSummary.spendDelta,1.5);
+assert.strictEqual(tripSummary.gplLitres,30);
+assert.strictEqual(tripSummary.petrolLitres,5);
+assert.strictEqual(tripSummary.odoKm,704);
+assert.strictEqual(tripSummary.routeKm,701);
+
+
+// A bad odometer interval does not move the full-fill anchor or discard pending liters.
+t.S.learn={samples:{GPL:[],Benzina:[]},fullAnchors:{GPL:null,Benzina:null},fuelSinceFull:{GPL:0,Benzina:0},manualOverride:{cons:false,consB:false},comparisons:[],distanceChecks:[]};
+t.recordFullFill('GPL',40,20000,true);
+t.recordFullFill('GPL',10,20010,false);
+const badOdo=t.recordFullFill('GPL',25,20020,true);
+assert.strictEqual(badOdo.learned,false);
+assert.strictEqual(t.S.learn.fullAnchors.GPL.odo,20000,'An implausibly short odometer interval must not replace the baseline');
+assert.strictEqual(t.S.learn.fuelSinceFull.GPL,35,'Fuel volumes remain accumulated for the next valid full interval');
+const recovered=t.recordFullFill('GPL',45,20500,true);
+assert.strictEqual(recovered.learned,true);
+assert.strictEqual(recovered.sample.L,80);
+assert.strictEqual(recovered.sample.cons,16);
+
+
+
+// A refuel made before the first route estimate is not counted as trip spending after the estimate.
+const comparableTrip=t.summarizeTrip({log:[{t:50,f:'GPL',L:20,total:18,p:.9},{t:150,f:'GPL',L:30,total:27,p:.9}],initialEstimate:{at:100,spend:26},startOdo:1000,endOdo:1700,startPos:0,endPos:701});
+assert.strictEqual(comparableTrip.actualSpend,27);
+assert.strictEqual(comparableTrip.gplLitres,30);
+assert.strictEqual(comparableTrip.refuels,1);
+
+// Old local storage records are upgraded with empty prediction/reality learning collections.
+const legacyLearn={st:[],set:{cap:49,cons:7.2,consB:5.7},trip:{dir:'GN',pos:0,g:'',b:'',m:.2},learn:{samples:{GPL:[],Benzina:[]},fullAnchors:{GPL:null,Benzina:null},manualOverride:{cons:false,consB:false}}};
+const legacyLearnCtx={localStorage:{getItem(){return JSON.stringify(legacyLearn)},setItem(){}},console,Date,Math,Number,String,Array,Float64Array,Int32Array,Uint8Array,Float32Array,Map,Set,JSON,RegExp,Promise};
+vm.createContext(legacyLearnCtx);vm.runInContext(migrationCode,legacyLearnCtx);
+assert.strictEqual(legacyLearnCtx.MIG.S.learn.fuelSinceFull.GPL,0);
+assert.deepStrictEqual(Array.from(legacyLearnCtx.MIG.S.learn.comparisons),[]);
+
+
+
+// Dashboard autonomy correction is learned from multiple real route-segment observations, not one reading.
+t.S.learn={samples:{GPL:[],Benzina:[]},fullAnchors:{GPL:null,Benzina:null},fuelSinceFull:{GPL:0,Benzina:0},dashboardSamples:[],manualOverride:{cons:false,consB:false,c:false},comparisons:[],distanceChecks:[]};
+t.S.set={...t.DEF,c:1};
+t.S.rd=[
+ {t:1,pos:0,g:400,seg:0},{t:2,pos:100,g:280,seg:0},
+ {t:3,pos:200,g:170,seg:0},{t:4,pos:300,g:50,seg:0}
+];
+const dash=t.learnDashFactor();
+assert.strictEqual(t.S.learn.dashboardSamples.length,3);
+assert.strictEqual(dash,1.2);
+assert.strictEqual(t.S.set.c,1.2,'Three valid route comparisons update the dashboard correction factor');
+// Reprocessing the same observations does not duplicate learning samples.
+t.learnDashFactor();
+assert.strictEqual(t.S.learn.dashboardSamples.length,3);
+// A user-entered correction remains authoritative.
+t.S.learn.manualOverride.c=true;
+t.S.rd.push({t:5,pos:400,g:0,seg:0});
+t.learnDashFactor();
+assert.strictEqual(t.S.set.c,1.2);
+
+
+
+// Journey duration is optional, stored in minutes, and produces two distinct average speeds.
+assert.strictEqual(t.parseDuration('07:35'),455);
+assert.strictEqual(t.parseDuration('1:05'),65);
+assert.strictEqual(t.parseDuration(''),null);
+assert(Number.isNaN(t.parseDuration('07:75')),'Minutes above 59 must be rejected');
+assert(Number.isNaN(t.parseDuration('7h35')),'Duration must use HH:MM format');
+const timedTrip=t.summarizeTrip({log:[],initialEstimate:{spend:0},startOdo:10000,endOdo:10700,startPos:0,endPos:701,elapsedMinutes:420,drivingMinutes:360});
+assert.strictEqual(timedTrip.actualKm,700);
+assert.strictEqual(timedTrip.elapsedMinutes,420);
+assert.strictEqual(timedTrip.drivingMinutes,360);
+assert.strictEqual(timedTrip.averageKmh,100,'Overall speed includes stops');
+assert.strictEqual(timedTrip.drivingAverageKmh,116.7,'Moving average uses the optional driving duration');
+assert.strictEqual(timedTrip.speedDistanceSource,'contachilometri');
+const routeOnlyTimedTrip=t.summarizeTrip({log:[],initialEstimate:{spend:0},startPos:0,endPos:350,elapsedMinutes:210});
+assert.strictEqual(routeOnlyTimedTrip.averageKmh,100);
+assert.strictEqual(routeOnlyTimedTrip.speedDistanceSource,'percorso stimato');
+const legacyTripWithoutDuration=t.summarizeTrip({log:[],initialEstimate:{spend:0},startPos:0,endPos:350});
+assert.strictEqual(legacyTripWithoutDuration.averageKmh,null,'Old or untimed trips remain valid without an average speed');
+
+console.log('ALL TESTS PASSED');

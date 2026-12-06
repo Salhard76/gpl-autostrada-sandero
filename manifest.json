@@ -1,0 +1,24 @@
+{
+  "name": "GPL Autostrada · Sandero Eco-G 120",
+  "short_name": "GPL Sandero",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef1ee",
+  "theme_color": "#0b6b43",
+  "lang": "it",
+  "description": "Pianificatore rifornimenti GPL per Dacia Sandero Stepway Eco-G 120.",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
