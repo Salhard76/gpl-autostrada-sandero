@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 let code=fs.readFileSync(__dirname+'/app.js','utf8').replace(/\ninit\(\);\s*$/,'');
-code += `\nglobalThis.TEST={S,parse,parseAutostrade,parseLoose,closedDuring,plan,estimateD,directionFromText,priceOK,hasNum,mapsDirectionsUrl,DEF,LIMITS,matchStation,recommendNextStop,projectAfterRefuel,costOf,recordFullFill,learnedValue,updateLearnedConsumption,median,applyImportedPrice,makeRefuelComparison,parseDuration,summarizeTrip,recordDistanceCheck,learnDashFactor};`;
+code += `\nglobalThis.TEST={S,parse,parseAutostrade,parseLoose,closedDuring,plan,estimateD,directionFromText,priceOK,hasNum,mapsDirectionsUrl,DEF,LIMITS,matchStation,recommendNextStop,projectAfterRefuel,costOf,recordFullFill,learnedValue,updateLearnedConsumption,median,applyImportedPrice,makeRefuelComparison,parseDuration,summarizeTrip,recordDistanceCheck,learnDashFactor,explicitDirection,extractAreaEvents,importAreaRecord};`;
 const ctx={localStorage:{getItem(){return null},setItem(){}},console,Date,Math,Number,String,Array,Float64Array,Int32Array,Uint8Array,Float32Array,Map,Set,JSON,RegExp,Promise};
 vm.createContext(ctx);vm.runInContext(code,ctx);
 const t=ctx.TEST;
@@ -33,6 +33,8 @@ assert(!pbTwoParsed.some(x=>x.gpl===1.899),'Parser must not treat petrol price a
 // Direction recognition and safety against ambiguous station association.
 assert.strictEqual(t.directionFromText('Direzione Genova'),'NG');
 assert.strictEqual(t.directionFromText('Direzione Napoli'),'GN');
+assert.strictEqual(t.directionFromText('Direzione Milano'),'NG');
+assert.strictEqual(t.directionFromText('A1 Milano-Napoli'),null,'A1 route description alone must not determine a carriageway');
 t.S.st=[{id:1,dir:'GN',name:'Magra Ovest',ramo:'A12',km:96.5,d:98},{id:2,dir:'NG',name:'Magra Ovest',ramo:'A12',km:96.5,d:603}];
 assert.strictEqual(t.matchStation({name:'Magra Ovest',ramo:'A12',km:96.5},null),null,'No direction must not bind to the wrong carriageway');
 assert.strictEqual(t.matchStation({name:'Magra Ovest',ramo:'A12',km:96.5},'NG').id,2);
@@ -40,6 +42,9 @@ assert.strictEqual(t.matchStation({name:'Magra Ovest',ramo:'A12',km:96.5},'NG').
 // Overnight closure interval.
 const eventStation={ev:[[22,0,6,0,'2026-12-06','2026-12-06']]};
 assert(t.closedDuring(eventStation,new Date('2026-12-06T23:00:00'),new Date('2026-12-07T00:00:00')));
+const oneNight={ev:[[21,0,6,0,'2026-12-10','2026-12-11']]};
+assert(t.closedDuring(oneNight,new Date('2026-12-11T05:00:00'),new Date('2026-12-11T05:30:00')),'A 10→11 Dec 21:00–06:00 closure must include the morning of the 11th');
+assert(!t.closedDuring(oneNight,new Date('2026-12-11T21:30:00'),new Date('2026-12-11T22:00:00')),'A 10→11 Dec single-night closure must not be extended to a second night');
 
 // A closed stop must be removed from the planner; the later open stop remains usable.
 t.S.set={...t.DEF,cap:40,cons:7.2,consB:5.7,pB:1.9,c:1,res:0,bRes:0,pen:0,v:100,pD:0};
@@ -301,5 +306,146 @@ assert.strictEqual(routeOnlyTimedTrip.averageKmh,100);
 assert.strictEqual(routeOnlyTimedTrip.speedDistanceSource,'percorso stimato');
 const legacyTripWithoutDuration=t.summarizeTrip({log:[],initialEstimate:{spend:0},startPos:0,endPos:350});
 assert.strictEqual(legacyTripWithoutDuration.averageKmh,null,'Old or untimed trips remain valid without an average speed');
+
+
+// Autostrade.it multi-area blocks as copied by the user: GPL values on following lines,
+// direction-specific A1 stations, dated closures, and an area with no GPL price section.
+const autostradeGN=`Arno Ovest
+Autostrada: A1
+RAMO:
+A1 Milano-Napoli
+Direzione Napoli, al km 321.5
+SERVIZI_GENERICI:
+SERVIZI_BRAND:
+    IP GRUPPO API
+I servizi igienici dell'edificio OIL sono accessibili dall'esterno
+Stazione di rifornimento: Ip Gruppo Api
+Stazione di rifornimento
+LISTA_PREZZI_CARB:
+    Benzina:
+    € 1.899/L
+    Gasolio:
+    € 2.179/L
+    GPL:
+    € 0.929/L
+    GPL
+
+NOME_AREA: Badia Al Pino Ovest
+Autostrada: A1
+RAMO:
+A1 Milano-Napoli
+Direzione Napoli, al km 362.3
+EVENTI_AREA:
+    L'area di servizio Badia al Pino ovest e' chiusa dalle ore 21:00 alle ore 06:00 dal giorno 10/12/2026 al giorno 11/12/2026 per lavori
+SERVIZI_GENERICI:
+SERVIZI_BRAND:
+    IP GRUPPO API
+Stazione di rifornimento: Ip Gruppo Api
+Stazione di rifornimento
+LISTA_PREZZI_CARB:
+    Benzina:
+    € 1.899/L
+    GPL:
+    € 0.939/L
+    GPL
+
+NOME_AREA: San Nicola Ovest
+Autostrada: A1
+RAMO:
+A1 Milano-Napoli
+Direzione Napoli, al km 737.2
+SERVIZI_GENERICI:
+SERVIZI_BRAND:
+    SARNI OIL
+Stazione di rifornimento: Sarni Oil
+Stazione di rifornimento
+LISTA_PREZZI_CARB:
+    Benzina:
+    € 1.879/L
+    Gasolio:
+    € 2.158/L
+    AdBlue:
+    Disponibile`;
+const gnParsed=t.parse(autostradeGN);
+assert.strictEqual(gnParsed.length,3,'Autostrade paste should be split into individual station records');
+assert.strictEqual(gnParsed[0].name,'Arno Ovest');
+assert.strictEqual(gnParsed[0].ramo,'A1 Milano-Napoli','Preserve the full route-branch label from RAMO');
+assert.strictEqual(gnParsed[0].fuelStation,'Ip Gruppo Api','Capture the fuel-station brand');
+assert.strictEqual(gnParsed[0].gpl,.929,'Parse GPL price located on the next line');
+assert.strictEqual(gnParsed[0].km,321.5);
+assert.strictEqual(gnParsed[0].explicitDir,'GN','Napoli direction should map to Genova → Napoli');
+assert(gnParsed[0].serviceNotes.some(x=>x.includes('servizi igienici')),'Notes outside EVENTI_AREA should also be extracted');
+assert.strictEqual(gnParsed[1].ev.length,1,'Parse dated overnight closure events');
+assert(gnParsed[1].eventNotes[0].includes('chiusa'));
+assert(gnParsed[1].issues.some(x=>x.includes('CHIUSURA AREA / DISTRIBUTORE')));
+assert.strictEqual(gnParsed[2].gpl,null,'An area without a GPL price must not inherit a nearby petrol price');
+assert(gnParsed[2].issues.some(x=>x.includes('Prezzo GPL non presente')));
+assert.strictEqual(t.explicitDirection('Milano'),'NG','Autostrade direction Milano should map to Napoli → Genova');
+assert.strictEqual(t.explicitDirection('Pisa Nord'),'NG','A11 return direction towards Pisa should map to Napoli → Genova');
+assert.strictEqual(t.explicitDirection('Firenze'),'GN','A11 direction towards Firenze should map to Genova → Napoli');
+
+const autostradeNG=`San Nicola Est
+Autostrada: A1
+RAMO:
+A1 Milano-Napoli
+Direzione Milano, al km 737.2
+EVENTI_AREA:
+    L'area di servizio San Nicola est ha il camper service chiuso
+SERVIZI_GENERICI:
+SERVIZI_BRAND:
+    ENI
+Stazione di rifornimento: Eni
+LISTA_PREZZI_CARB:
+    Benzina:
+    € 1.88/L
+    Gasolio:
+    € 2.16/L
+    GPL:
+    € 0.943/L
+    GPL`;
+const ngParsed=t.parse(autostradeNG);
+assert.strictEqual(ngParsed.length,1);
+assert.strictEqual(ngParsed[0].explicitDir,'NG');
+assert.strictEqual(ngParsed[0].gpl,.943);
+assert(ngParsed[0].eventNotes[0].includes('camper service chiuso'));
+assert(ngParsed[0].issues.some(x=>x.includes('Limitazione di un servizio')),'A closed camper service must be flagged as an amenity issue, not as a full station closure');
+assert.strictEqual(ngParsed[0].ev.length,0,'A service-only issue must not close the fuel station automatically');
+const tevere=`Tevere Ovest
+Autostrada: A1
+Direzione Napoli, al km 464.7
+EVENTI_AREA:
+L'area di servizio Tevere ovest e' chiusa dalle ore 21:00 alle ore 06:00 dal giorno 17/12/2026 al giorno 18/12/2026 per lavori
+L'area di servizio Tevere ovest e' chiusa dalle ore 21:00 alle ore 06:00 dal giorno 14/12/2026 al giorno 15/12/2026 per lavori
+L'area di servizio Tevere ovest e' chiusa dalle ore 21:00 alle ore 06:00 dal giorno 10/12/2026 al giorno 11/12/2026 per lavori
+SERVIZI_GENERICI:
+Stazione di rifornimento: Q8
+LISTA_PREZZI_CARB:
+GPL:
+€ 0.899/L`;
+const tevereParsed=t.parse(tevere);
+assert.strictEqual(tevereParsed.length,1);
+assert.strictEqual(tevereParsed[0].ev.length,3,'Every dated closure event in the area card must be retained');
+assert.strictEqual(tevereParsed[0].eventNotes.length,3);
+const untimedClosure=t.parse(`Area temporaneamente chiusa\nAutostrada: A1\nDirezione Napoli, al km 500\nEVENTI_AREA:\nL'area di servizio Area temporaneamente chiusa e' chiusa per lavori\nSERVIZI_GENERICI:\nStazione di rifornimento: Q8\nLISTA_PREZZI_CARB:\nGPL:\n€ 0.899/L`);
+assert.strictEqual(untimedClosure.length,1);
+assert.strictEqual(untimedClosure[0].unavailable,true,'An untimed full-area closure must be treated as unavailable until manually checked');
+
+// Import records are assigned by the block's explicit direction, new locations are added,
+// missing GPL is highlighted and removed from an older imported quote, while personal prices win.
+t.S.st=t.S.st.filter(x=>x.dir==='GN'||x.dir==='NG');
+t.S.st.push({id:9001,dir:'GN',name:'Area senza GPL',ramo:'A1',km:708.4,d:648,gpl:.888,ts:10,src:'vecchio import',priceOwner:'imported',ev:[]});
+let imp=t.importAreaRecord({name:'Area senza GPL',ramo:'A1',km:708.4,explicitDir:'GN',gpl:null,ev:[],eventNotes:[],issues:['Prezzo GPL non presente nella lista: verificare disponibilità e inserire il prezzo manualmente.']},'NG','Autostrade.it',200,false);
+assert.strictEqual(imp.dir,'GN','Explicit direction takes priority over selected list direction');
+assert.strictEqual(imp.station.gpl,null,'Do not keep a stale imported GPL price when the new list omits GPL');
+assert(imp.station.importIssues.some(x=>x.includes('diversa dalla lista selezionata')));
+const personalArea={id:9002,dir:'GN',name:'Area personale',ramo:'A1',km:708.4,d:648,gpl:.877,ts:10,src:'prezzo pagato da te',priceOwner:'user',ev:[]};
+t.S.st.push(personalArea);
+t.importAreaRecord({name:'Area personale',ramo:'A1',km:708.4,explicitDir:'GN',gpl:null,ev:[],eventNotes:[],issues:['Prezzo GPL non presente nella lista: verificare disponibilità e inserire il prezzo manualmente.']},'GN','Autostrade.it',300,false);
+assert.strictEqual(personalArea.gpl,.877,'A confirmed user price must remain protected even when the new source omits GPL');
+assert(personalArea.importIssues.some(x=>x.includes('prezzo personale confermato')));
+const arnoImported=t.importAreaRecord({name:'Arno Ovest',ramo:'A1',km:321.5,explicitDir:'GN',gpl:.929,ev:[],eventNotes:[],issues:[]},'GN','Autostrade.it',400,false);
+assert.strictEqual(arnoImported.status,'created','A new station with a locatable road km should be added automatically');
+assert(arnoImported.station.d>0&&arnoImported.station.d<701);
+assert(arnoImported.station.importIssues.some(x=>x.includes('progressiva stimata')),'An inferred route-progress value must be disclosed to the user');
 
 console.log('ALL TESTS PASSED');

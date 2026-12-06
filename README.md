@@ -1,4 +1,4 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.5.0)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.6.0)
 
 PWA per pianificare le soste GPL sulla tratta Genova ⇄ Napoli, configurata per **Dacia Sandero Stepway Extreme MY25 Eco-G 120**. È una web app installabile; dati, prezzi, impostazioni, confronti e registro restano nel browser del telefono.
 
@@ -88,14 +88,25 @@ Le durate e le medie vengono salvate nello storico dei viaggi e mostrate nella s
 
 L'app ricostruisce i litri consumati con il bilancio: autonomia iniziale convertita in litri + rifornimenti registrati durante il viaggio − autonomia residua convertita in litri. Usa i consumi e il fattore cruscotto presenti al momento del preventivo iniziale, così la previsione e il consuntivo restano confrontabili. Il risultato è dichiarato come **consumo ricostruito**, perché le autonomie del cruscotto sono stime e possono cambiare con stile di guida, temperatura e condizioni del percorso. Se manca una lettura finale, il consumo del carburante interessato resta non determinato: l'app non inventa un valore. La spesa dei rifornimenti resta separata dal costo del carburante effettivamente consumato, perché parte del carburante può essere rimasta nel serbatoio.
 
-## Importazione di aree e prezzi
+## Importazione guidata delle liste Autostrade.it e Prezzi Benzina
 
-1. Copia la lista delle aree da Autostrade.it e incollala nella scheda **Prezzi**.
-2. Per integrare le aree mancanti, copia anche la lista da Prezzi Benzina e importala: l'app cerca di associare nome, autostrada, km e direzione.
-3. Le righe ambigue restano nell'elenco da completare; non vengono assegnate automaticamente a una direzione incerta.
-4. Puoi aggiungere un'area manualmente. Il km progressivo deve essere quello lungo il viaggio, non una distanza in linea d'aria.
+La scheda **Prezzi** ha due pulsanti di direzione. La procedura consigliata è importare una lista per volta:
 
-L'app non scarica automaticamente i prezzi da Autostrade.it o Prezzi Benzina. La qualità del suggerimento dipende dai dati che importi e aggiorni. Le chiusure sono considerate solo se presenti nel testo importato.
+1. Seleziona **Genova → Napoli** e incolla l'intero testo copiato da Autostrade.it (tutte le schede delle aree, non solo il prezzo).
+2. Premi **Analizza e importa questa direzione**. Il parser legge ogni blocco `Nome area` / `NOME_AREA`, `Autostrada`, `Direzione ... al km`, `LISTA_PREZZI_CARB` e `EVENTI_AREA`.
+3. Seleziona **Napoli → Genova**, cancella il contenuto precedente, incolla la seconda lista e ripeti l'importazione.
+4. Puoi ripetere la stessa operazione con il testo di Prezzi Benzina per integrare prezzi e aree aggiuntive; il sistema mantiene l'associazione separata per direzione.
+
+### Controlli automatici e aree da completare
+
+- La direzione selezionata è usata come riferimento per la lista. Se una scheda contiene `Direzione Milano`, `Direzione Genova`, `Direzione Napoli`, `Direzione Firenze`, `Direzione Pisa` o un'altra destinazione riconosciuta che contraddice la selezione, la scheda viene assegnata alla direzione dichiarata e marcata come anomalia: non viene associata alla corsia opposta.
+- Nome, autostrada, ramo completo (per esempio `A1 Milano-Napoli`), km e distributore vengono conservati e usati per associare un'area esistente oppure aggiungere una nuova area. La progressiva di percorso viene stimata solo quando esiste un riferimento sullo stesso ramo e nella stessa direzione; se non è attendibile, l'area resta da posizionare manualmente.
+- Un prezzo GPL assente o non leggibile viene mostrato in **Aree problematiche / da completare manualmente**. Se l'ultima lista non riporta GPL, un vecchio prezzo importato viene rimosso dal calcolo; un prezzo che hai confermato personalmente viene invece conservato e segnalato.
+- Il prezzo importato viene salvato con fonte e data. I prezzi personali e quelli ricavati dai tuoi rifornimenti restano prioritari, salvo spunta esplicita di sovrascrittura.
+- Le chiusure con orario e date nel formato copiato da Autostrade vengono convertite in eventi e l'area viene esclusa se l'arrivo stimato coincide con la chiusura. Un evento notturno 21:00–06:00 dal 10 al 11 dicembre viene trattato come la notte tra quelle due date, non come due notti. Una chiusura totale senza date viene considerata non disponibile finché una lista successiva non la chiarisce. Le altre note (per esempio camper service o servizi igienici chiusi) vengono evidenziate, ma non fanno escludere automaticamente il distributore GPL.
+- Un'area senza prezzo non viene mai proposta come sosta conveniente. Puoi premere **Inserisci prezzo GPL** per completare il dato manualmente. Il prezzo può anche restare vuoto mentre sistemi la posizione: in questo caso l'area rimane registrata, ma non viene usata dal pianificatore.
+
+L'app non scarica automaticamente i prezzi: legge il testo che incolli tu. La direzione e l'integrità dei dati sono controllate in locale; le anomalie vengono mostrate prima di affidarsi a quei dati nel calcolo.
 
 ## Sicurezza e limiti del modello
 
@@ -117,7 +128,7 @@ Carica tutti i file nella radice del repository GitHub Pages, sostituendo la ver
 ## File
 
 - `index.html`: interfaccia PWA.
-- `app.js`: importazione, selezione della sosta, ottimizzazione, registro e apprendimento.
-- `sw.js`: cache offline v2.5.0.
+- `app.js`: importazione per direzione, lettura delle schede Autostrade, gestione anomalie, selezione soste, registro e apprendimento.
+- `sw.js`: cache offline v2.6.0.
 - `manifest.json`: metadati PWA.
 - `test_app.js`: test automatici.

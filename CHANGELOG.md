@@ -1,3 +1,14 @@
+## 2.6.0 — 6 dicembre 2026
+- Aggiunta selezione esplicita della direzione prima dell'importazione: Genova → Napoli oppure Napoli → Genova. Le liste vanno incollate una direzione alla volta.
+- Migliorata la lettura delle schede complete Autostrade.it: nome area, autostrada, ramo completo (es. A1 Milano-Napoli), direzione, km, prezzo GPL su riga successiva, marchio del distributore ed eventi.
+- Riconosciute le destinazioni “Milano”, “Genova”, “Pisa” e “Lucca” come Napoli → Genova e “Napoli”, “Firenze”, “Rosignano” e “Livorno” come Genova → Napoli; la direzione specifica riportata nella singola scheda prevale sulla selezione, ma l'incongruenza viene evidenziata.
+- Le nuove aree con km collocabile sullo stesso ramo vengono aggiunte automaticamente; le posizioni ambigue restano in verifica manuale.
+- Aree senza prezzo GPL o con prezzo illeggibile evidenziate. I vecchi prezzi importati vengono rimossi quando la lista aggiornata non riporta GPL; i prezzi confermati dall'utente restano protetti.
+- Lettura delle note `EVENTI_AREA`: le chiusure con intervallo data/ora sono usate dal pianificatore; le chiusure notturne 21:00–06:00 tra due date consecutive non vengono estese erroneamente alla notte successiva; limitazioni di servizi non vengono confuse con chiusura del distributore. Le chiusure totali senza date rendono l'area non disponibile finché non viene chiarita da un aggiornamento.
+- Aggiunta azione per completare il prezzo GPL direttamente dall'elenco delle aree problematiche; è possibile salvare un'area senza prezzo, ma non sarà suggerita come sosta.
+- Aggiunti test automatici per liste GN/NG, prezzi su righe separate, eventi di chiusura, aree senza GPL e priorità dei prezzi personali.
+- Aggiornata la cache PWA alla versione 2.6.0.
+
 ## 2.5.0 — 6 dicembre 2026
 - Alla chiusura del viaggio è possibile registrare la durata totale in formato HH:MM, soste comprese.
 - Aggiunta la durata facoltativa di guida effettiva per calcolare anche la media durante la marcia.
