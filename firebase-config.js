@@ -1,7 +1,7 @@
 /* Configurazione dell'app Web Firebase GPL Autostrada Sandero.
    Questi valori identificano il progetto; non inserire qui password o chiavi di servizio. */
 window.GPL_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCFQgZAE-pVSRFUrlSQxlzbxFPGm7Pb_k",
+  apiKey: "AIzaSyCFQgQZAE-pVSRFUrlSQxlzbxFPGm7PhB_k",
   authDomain: "gpl-autostrada-sandero.firebaseapp.com",
   projectId: "gpl-autostrada-sandero",
   storageBucket: "gpl-autostrada-sandero.firebasestorage.app",

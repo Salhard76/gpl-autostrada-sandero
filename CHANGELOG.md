@@ -1,5 +1,9 @@
 # CHANGELOG – GPL Autostrada Sandero
 
+## v2.7.1 – Correzione configurazione Firebase
+- Corretta la chiave API Web Firebase in `firebase-config.js`: nella versione 2.7.0 erano stati omessi caratteri durante la trascrizione dalla configurazione mostrata nella console del progetto.
+- Aggiornata la versione della cache PWA per forzare il caricamento della configurazione corretta dopo la pubblicazione.
+
 ## v2.7.0 – Sincronizzazione privata PC / telefono
 - Aggiunta autenticazione con account Google tramite Firebase Authentication.
 - Aggiunta sincronizzazione Cloud Firestore per aree, prezzi, dati dell'auto, registro, viaggi e apprendimento.
