@@ -16,20 +16,55 @@ header{background:var(--green2);color:white;padding:calc(9px + env(safe-area-ins
 main{max-width:760px;margin:0 auto;padding:0 9px}.tab{padding-bottom:8px}.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px;margin:9px 0;box-shadow:var(--shadow)}h3{font-size:15px;margin:0 0 7px}p{margin:6px 0}label{display:block;min-width:0;font-size:12px;color:var(--muted)}input,select,textarea{width:100%;min-width:0;min-height:42px;padding:9px 10px;margin-top:3px;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--text);font:inherit;font-size:16px}textarea{min-height:118px;resize:vertical;font-size:14px;line-height:1.35}.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.full{grid-column:1/-1}
 button{font:inherit;font-size:14px;min-height:42px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:9px 12px;cursor:pointer}.pri{display:block;width:100%;min-height:48px;margin-top:10px;background:var(--green);border-color:var(--green);color:white;font-weight:700}.seg{display:flex;gap:6px;margin-bottom:9px}.seg button{flex:1;min-width:0;min-height:43px;padding:8px 5px;font-size:13px}.seg .on,.route-import .on{background:var(--green);color:#fff;border-color:var(--green)}
 .hint{margin-top:8px;padding:8px 10px;background:var(--soft);border-radius:9px}.danger,.er{color:var(--error)}.good{color:var(--green)}.wa{color:var(--warn)}small{display:block;color:var(--muted);font-size:11px;line-height:1.4}.issue-box{border-left:3px solid var(--warn);padding:8px 9px;background:var(--soft);border-radius:8px;margin:7px 0}.issue-box b{display:block;font-size:13px}.issue-box button{margin-top:7px;min-height:38px}.r{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.r:first-child{border-top:0}.pr{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}.chip{font-style:normal;font-size:10px;background:var(--green);color:#fff;border-radius:5px;padding:2px 5px}
-nav{position:fixed;z-index:10;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -3px 12px rgba(0,0,0,.05)}nav button{border:0;border-radius:0;background:transparent;color:var(--muted);min-height:54px;padding:7px 3px;font-size:12px}nav button.on{color:var(--green);font-weight:750;border-top:3px solid var(--green)}[hidden]{display:none!important}
+nav{position:fixed;z-index:10;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -3px 12px rgba(0,0,0,.05)}nav button{border:0;border-radius:0;background:transparent;color:var(--muted);min-height:54px;padding:7px 2px;font-size:11px;white-space:nowrap}nav button.on{color:var(--green);font-weight:750;border-top:3px solid var(--green)}[hidden]{display:none!important}
 .sign{background:var(--green);color:#fff;border-radius:12px;padding:12px;margin:9px 0;outline:1px solid var(--green)}.sign .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}.sign small{color:#e4f6eb}.st{border-top:1px solid rgba(255,255,255,.25);padding:8px 0;margin-top:7px}.drive-card{border:2px solid var(--green);padding:13px}.drive-name{font-size:21px;font-weight:800;line-height:1.15;margin:6px 0}.drive-meta{font-size:12px;color:var(--muted)}.drive-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.drive-stats>div{background:var(--soft);border-radius:9px;padding:8px 6px;min-width:0}.drive-stats b{font-size:16px;display:block;font-variant-numeric:tabular-nums}.drive-stats small{font-size:10px}.map-link{display:block;text-align:center;background:var(--green);color:white;text-decoration:none;padding:12px 9px;border-radius:10px;font-weight:750;margin:8px 0}.drive-warning{margin-top:7px}.car-profile{border-left:4px solid var(--green);padding:8px 10px;background:var(--soft);border-radius:8px;margin:8px 0}.car-profile b{font-size:14px}.car-profile small{margin-top:2px}#learnInsights{margin-top:8px;line-height:1.45}#learnInsights .r{align-items:flex-start}#learnInsights .pr{min-width:65px}
 details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}details.card{border:1px solid var(--line);padding:11px 12px}details>summary{cursor:pointer;list-style:none;font-size:13px;font-weight:700;color:var(--green);padding:2px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}details>summary::-webkit-details-marker{display:none}details>summary:after{content:"＋";font-size:17px;font-weight:500}details[open]>summary:after{content:"−"}.summary-note{font-size:11px;color:var(--muted);font-weight:400}.route-import{margin:8px 0}
 #ig{font-size:23px;font-weight:750;min-height:50px}#go{margin-top:11px}.tabs-caption{margin:0 2px 6px;color:var(--muted);font-size:11px}.cloud-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}.cloud-actions button{margin:0;min-width:0}.cloud-actions .pri{min-height:44px}.cloud-actions button:only-child{grid-column:1/-1}
 @media(min-width:650px){main{padding:0 16px}.card{padding:16px;margin:12px 0}.wide-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.drive-name{font-size:24px}}
 .plan-extra{margin-top:7px}.plan-extra-content{padding-top:5px}.route-cost{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 0;padding:9px 10px;background:var(--soft);border-radius:9px}.route-cost b{font-size:19px;font-variant-numeric:tabular-nums}.plan-extra summary{min-height:34px}
-@media(max-width:430px){body{font-size:14px;line-height:1.35;padding-bottom:calc(61px + env(safe-area-inset-bottom))}main{padding:0 7px}header{padding-top:calc(7px + env(safe-area-inset-top));padding-bottom:7px;padding-left:10px;padding-right:10px}header b{font-size:15px}.card{padding:9px;margin:6px 0;border-radius:11px}.seg{gap:5px;margin-bottom:7px}.seg button{font-size:12px;min-height:40px;padding:7px 3px}input,select{min-height:40px;padding:8px 9px}.pri{min-height:45px;margin-top:8px}#ig{font-size:22px;min-height:46px}.drive-card{padding:10px;border-width:1px}.drive-name{font-size:18px;margin:4px 0}.drive-meta{font-size:11px}.drive-stats{gap:5px;margin:7px 0}.drive-stats>div{padding:6px 5px}.drive-stats b{font-size:15px}.drive-stats small{font-size:9px}.sign{padding:9px 10px;margin:6px 0}.sign .big{font-size:26px}.st{padding:6px 0;margin-top:5px}.map-link{padding:10px 8px;margin:7px 0;font-size:13px}.drive-card .pri{margin-top:6px}nav button{min-height:50px;font-size:11px}.plan-extra{padding:8px 10px!important}.plan-extra summary{min-height:32px}textarea{min-height:105px;font-size:14px}}
+@media(max-width:430px){body{font-size:14px;line-height:1.35;padding-bottom:calc(61px + env(safe-area-inset-bottom))}main{padding:0 7px}header{padding-top:calc(7px + env(safe-area-inset-top));padding-bottom:7px;padding-left:10px;padding-right:10px}header b{font-size:15px}.card{padding:9px;margin:6px 0;border-radius:11px}.seg{gap:5px;margin-bottom:7px}.seg button{font-size:12px;min-height:40px;padding:7px 3px}input,select{min-height:40px;padding:8px 9px}.pri{min-height:45px;margin-top:8px}#ig{font-size:22px;min-height:46px}.drive-card{padding:10px;border-width:1px}.drive-name{font-size:18px;margin:4px 0}.drive-meta{font-size:11px}.drive-stats{gap:5px;margin:7px 0}.drive-stats>div{padding:6px 5px}.drive-stats b{font-size:15px}.drive-stats small{font-size:9px}.sign{padding:9px 10px;margin:6px 0}.sign .big{font-size:26px}.st{padding:6px 0;margin-top:5px}.map-link{padding:10px 8px;margin:7px 0;font-size:13px}.drive-card .pri{margin-top:6px}nav button{min-height:50px;font-size:10px;padding:6px 1px}.plan-extra{padding:8px 10px!important}.plan-extra summary{min-height:32px}textarea{min-height:105px;font-size:14px}}
 @media(max-height:760px) and (max-width:430px){header{padding-bottom:5px}.sign .big{font-size:23px}.drive-stats{margin:5px 0}.map-link{padding:8px}.drive-card small{line-height:1.3}}
 @media(max-width:360px){.drive-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.drive-stats>div:last-child{grid-column:1/-1}}
+
+.sum-intro{margin:8px 0;color:var(--muted);font-size:12px;line-height:1.4}
+.sum-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.sum-kpi{background:var(--soft);border-radius:9px;padding:8px;min-width:0}
+.sum-kpi small{font-size:10px;line-height:1.25}
+.sum-kpi b{display:block;font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums;margin:3px 0;overflow-wrap:anywhere}
+.sum-kpi .sub{font-size:11px;color:var(--muted);font-weight:500}
+.sum-kpi.best{border-left:3px solid var(--green)}
+.sum-kpi.warn{border-left:3px solid var(--warn)}
+.sum-badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.sum-badge{display:inline-block;font-size:9px;line-height:1.25;padding:2px 5px;border-radius:5px;background:var(--soft);color:var(--muted);font-weight:750;white-space:nowrap}
+.sum-badge.best{background:var(--green);color:white}
+.sum-badge.ref{background:#e5f3ea;color:#08613b}
+.sum-badge.warn{background:#fff0d9;color:#875000}
+.sum-badge.pb{background:#e8efff;color:#294c91}
+.sum-area-longgap{border-left:3px solid var(--warn);padding-left:8px;margin-left:-8px}
+.sum-gap-warning,.sum-gap-ok{margin-top:7px;padding:8px 9px;border-radius:8px;background:var(--soft);font-size:11px;line-height:1.4}
+.sum-gap-warning{border-left:3px solid var(--warn)}
+.sum-gap-ok{border-left:3px solid var(--green)}
+.sum-gap-warning b{display:block;color:var(--warn);margin-bottom:2px}
+.sum-area{padding:8px 0;border-top:1px solid var(--line)}
+.sum-area:first-child{border-top:0}
+.sum-area-head,.sum-area-meta,.sum-area-foot{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sum-area-head b{font-size:13px}
+.sum-area-meta{margin-top:3px;align-items:center}
+.sum-area-meta span,.sum-area-foot{font-size:10px;color:var(--muted)}
+.sum-area-meta strong{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sum-area-foot{margin-top:2px;flex-wrap:wrap}
+.sum-route details{margin-top:8px}
+.sum-route details>summary{font-size:12px}
+.sum-explain{font-size:11px;color:var(--muted);line-height:1.4;margin-top:8px}
+.sum-direction{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sum-direction h3{margin:0}
+@media(max-width:360px){nav button{font-size:9px}.sum-kpi b{font-size:16px}}
+
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 </style>
 </head>
 <body>
-<header><div class="head"><div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div><small>v2.9.0</small></div></header>
+<header><div class="head"><div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div><small>v2.11.1</small></div></header>
 <main>
 <section id="t-piano" class="tab">
  <div class="card">
@@ -120,8 +155,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   <details><summary>Apprendimento dai miei viaggi</summary><div class="hint" id="learningSummary"></div><div class="hint" id="learnInsights"></div><button id="applyLearned" type="button" class="pri">Applica consumi appresi</button></details>
  </div>
 </section>
+<section id="t-riepilogo" class="tab" hidden>
+ <div class="card">
+  <h3>Riepilogo GPL</h3>
+  <p class="sum-intro">Quadro dinamico costruito sui dati attualmente presenti nell’app: aree importate, prezzi aggiornati e prezzi confermati da te. Non è una copia statica del foglio Excel.</p>
+  <div id="summaryRoutes" aria-live="polite"></div>
+  <p class="sum-explain">BEST = tutte le aree con il prezzo GPL minimo corrente della rispettiva direzione, calcolato su tutti i dati validi (incluse le aree PB). Non è un'etichetta fissa: cambia automaticamente quando aggiorni o modifichi i prezzi; in caso di parità vengono indicate tutte le aree. RIF. = selezione dei prezzi più convenienti: nel tuo Excel corrisponde ai prezzi pari o inferiori alla media GPL della direzione e viene ricalcolata sui dati correnti. PB = area aggiunta manualmente da Prezzi Benzina perché non acquisita dalla lista Autostrade. Il confronto economico è calcolato su 50 L; è un riferimento uniforme e non modifica la capacità operativa STAKO di 49 L. Gli intervalli oltre 60 km sono evidenziati. L’andamento confronta soltanto rilevazioni dello stesso tipo (importate oppure inserite/pagate da te). La scheda Piano continua a scegliere la sosta considerando autonomia, margine e chiusure all’orario di arrivo.</p>
+ </div>
+</section>
 </main>
-<nav><button data-t="piano">Piano</button><button data-t="prezzi">Aree</button><button data-t="reg">Rifornimento</button><button data-t="imp">Auto</button></nav>
+<nav><button data-t="piano">Piano</button><button data-t="prezzi">Aree</button><button data-t="reg">Riforn.</button><button data-t="imp">Auto</button><button data-t="riepilogo" aria-label="Riepilogo">Riepilogo</button></nav>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>

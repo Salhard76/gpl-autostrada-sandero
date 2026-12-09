@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const {TextEncoder}=require('util');
 let code=fs.readFileSync(__dirname+'/app.js','utf8').replace(/\ninit\(\);\s*$/,'');
-code += `\nglobalThis.TEST={S,parse,parseAutostrade,parseLoose,closedDuring,plan,estimateD,directionFromText,priceOK,hasNum,mapsDirectionsUrl,DEF,LIMITS,matchStation,recommendNextStop,projectAfterRefuel,costOf,recordFullFill,learnedValue,updateLearnedConsumption,median,applyImportedPrice,makeRefuelComparison,parseDuration,summarizeTrip,recordDistanceCheck,learnDashFactor,explicitDirection,extractAreaEvents,importAreaRecord,cloudMergeState,cloudSplitState,cloudJoinDocs,parseEvents,isWholeStationClosure,closureOverlapsDaytime,cloudFirestorePack,cloudFirestoreUnpack,cloudHasNestedArray,cleanImportedAreaData};`;
+code += `\nglobalThis.TEST={S,parse,parseAutostrade,parseLoose,closedDuring,plan,estimateD,directionFromText,priceOK,hasNum,mapsDirectionsUrl,DEF,LIMITS,matchStation,recommendNextStop,projectAfterRefuel,costOf,recordFullFill,learnedValue,updateLearnedConsumption,median,applyImportedPrice,makeRefuelComparison,parseDuration,summarizeTrip,recordDistanceCheck,learnDashFactor,explicitDirection,extractAreaEvents,importAreaRecord,cloudMergeState,cloudSplitState,cloudJoinDocs,parseEvents,isWholeStationClosure,closureOverlapsDaytime,cloudFirestorePack,cloudFirestoreUnpack,cloudPackStation,cloudUnpackStation,cloudHasNestedArray,cleanImportedAreaData,summaryForDirection,recordPriceObservation,stationPriceTrend,directionalImportedMeanTrend,applyWorkbookMetadata,isPrezziBenzinaArea};`;
 const ctx={localStorage:{getItem(){return null},setItem(){}},console,Date,Math,Number,String,Array,Float64Array,Int32Array,Uint8Array,Float32Array,Map,Set,JSON,RegExp,Promise,TextEncoder};
 vm.createContext(ctx);vm.runInContext(code,ctx);
 const t=ctx.TEST;
@@ -500,7 +500,6 @@ assert(Array.isArray(restoredClosures.st[0].ev[0]),'Closure event is restored to
 assert.deepStrictEqual(Array.from(restoredClosures.st[0].ev[0]),[21,0,6,0,'2026-12-10','2026-12-11']);
 assert.strictEqual(restoredClosures.ign[0].ev.length,0,'Out-of-window night closures are removed during cloud migration');
 
-console.log('ALL TESTS PASSED');
 
 
 // v2.8: Autostrade import keeps only GPL prices and daytime whole-area closures.
@@ -629,3 +628,129 @@ assert.strictEqual(legacyAmenity.ev.length,0);
 assert.strictEqual(legacyAmenity.eventNotes.length,0);
 assert.strictEqual(legacyAmenity.importIssues.length,0,'Legacy camper/service warnings are removed during migration');
 assert.strictEqual(t.closureOverlapsDaytime([25,0,6,0,'2026-12-10','2026-12-11']),false,'Impossible event hour is rejected');
+
+// v2.10.0: summary is computed dynamically from the app's current area data.
+t.S.st=[
+ {id:1,dir:'GN',name:'Prima area',ramo:'A12',km:48.7,d:50.5,gpl:.939,ts:10,src:'Autostrade.it',bestStop:true,ev:[]},
+ {id:2,dir:'GN',name:'Area economica (PB)',ramo:'A1',km:509.1,d:302,gpl:.790,ts:20,src:'Prezzi Benzina',priceOwner:'user',sourceTag:'PB',ev:[]},
+ {id:3,dir:'GN',name:'Area senza prezzo',ramo:'A1',km:600,d:400,gpl:null,ev:[]},
+ {id:4,dir:'NG',name:'Area ritorno 1',ramo:'A1',km:737.2,d:23.3,gpl:.893,ts:30,ev:[]},
+ {id:5,dir:'NG',name:'Area ritorno 2',ramo:'A1',km:509.1,d:251,gpl:.790,ts:40,ev:[[7,0,22,0,'2026-12-10','2026-12-10']]}
+];
+t.S.ign=[{dir:'GN',name:'Da posizionare',issues:['km da verificare']}];
+let liveSummary=t.summaryForDirection('GN');
+assert.strictEqual(liveSummary.total,3);
+assert.strictEqual(liveSummary.positioned,3);
+assert.strictEqual(liveSummary.priced,2);
+assert(Math.abs(liveSummary.mean-.8645)<1e-10,'Average must use only valid current GPL prices');
+assert(Math.abs(liveSummary.mean50-43.225)<1e-10,'Average 50 L comparison must be derived from live prices');
+assert.strictEqual(liveSummary.minPrice,.79);
+assert(Math.abs(liveSummary.minPrice50-39.5)<1e-10);
+assert(Math.abs(liveSummary.saving50-3.725)<1e-10);
+assert.strictEqual(liveSummary.bestSelected.length,1,'BEST is calculated from the lowest current price in the direction');
+assert.strictEqual(liveSummary.bestSelected[0].station.name,'Area economica (PB)','A lower-priced PB area must qualify as BEST');
+assert.strictEqual(liveSummary.minPriceAreas[0].name,'Area economica (PB)');
+assert.strictEqual(liveSummary.pbCount,1,'PB identifies an area added from Prezzi Benzina');
+assert.strictEqual(liveSummary.rows[0].reference,false);
+assert.strictEqual(liveSummary.rows[1].reference,true,'RIF. selects prices at or below the directional average');
+assert.strictEqual(liveSummary.rows[0].gap,null,'First station is reported as distance from the origin, not inter-station gap');
+assert.strictEqual(liveSummary.rows[1].gap,251.5);
+assert(liveSummary.longGaps.some(x=>x.from==='Prima area'&&x.to==='Area economica (PB)'&&x.km===251.5),'Inter-station stretches over 60 km must be highlighted');
+assert.strictEqual(liveSummary.missing,1);
+assert.strictEqual(liveSummary.pending,1);
+let returnSummary=t.summaryForDirection('NG');
+assert.strictEqual(returnSummary.priced,2);
+assert.strictEqual(returnSummary.bestSelected.length,1,'The lowest-priced return-direction pump is dynamically BEST');
+assert.strictEqual(returnSummary.bestSelected[0].station.name,'Area ritorno 2');
+assert.strictEqual(returnSummary.minPriceAreas.length,1);
+assert.strictEqual(returnSummary.minPriceAreas[0].name,'Area ritorno 2');
+assert.strictEqual(returnSummary.unavailable,1,'Daytime closures appear in the live route summary');
+// A changed price immediately changes the metrics: no workbook snapshot or hard-coded benchmark.
+t.S.st[0].gpl=.700;
+liveSummary=t.summaryForDirection('GN');
+assert.strictEqual(liveSummary.minPriceAreas[0].name,'Prima area');
+assert.strictEqual(liveSummary.bestSelected[0].station.name,'Prima area','BEST changes automatically when another station becomes cheapest');
+assert(Math.abs(liveSummary.mean-(.700+.790)/2)<1e-10);
+
+// v2.11.1: BEST is always dynamic and never assigned to fixed Flaminia names.
+const workbookBest={dir:'GN',name:'Flaminia Ovest',src:'Autostrade.it',bestStop:true};
+t.applyWorkbookMetadata(workbookBest);
+assert.strictEqual(workbookBest.bestStop,undefined,'Legacy fixed BEST marker is removed from saved areas');
+const workbookBestReturn={dir:'NG',name:'Flaminia Est',bestStop:true};
+t.applyWorkbookMetadata(workbookBestReturn);
+assert.strictEqual(workbookBestReturn.bestStop,undefined,'Legacy fixed BEST marker is removed for the return direction too');
+const pbArea={dir:'NG',name:'Nuova area',src:'Prezzi Benzina'};
+t.applyWorkbookMetadata(pbArea,'Prezzi Benzina');
+assert.strictEqual(pbArea.sourceTag,'PB');
+assert.strictEqual(t.isPrezziBenzinaArea(pbArea),true);
+// Reproduce workbook annotations from the provided spreadsheet without storing its prices in the app.
+const workbookGN=[
+ ['Riviera Sud',.939,50.5],['Magra Ovest (PB)',.899,98],['Serravalle Sud',.899,190],['Badia Al Pino Ovest',.899,302],
+ ['Montepulciano Ovest',.889,335],['Tevere Ovest',.849,405],['Giove Ovest',.989,421],['Flaminia Ovest',.790,449],
+ ['Mascherone Ovest',.879,475],['Prenestina Ovest',.899,506],['La Macchia Ovest',.899,551],['Casilina Ovest',.969,599],['Teano Ovest',.919,648]
+].map(([name,gpl,d],i)=>({id:i+1,dir:'GN',name,ramo:'A1',km:d,d,gpl,bestStop:name==='Flaminia Ovest',sourceTag:name.includes('(PB)')?'PB':'Autostrade'}));
+const workbookNG=[
+ ['S.Nicola Est',.893,23.3],['Teano Est',.879,52.1],['Casilina Est',.879,109],['La Macchia Est',.929,149],['Prenestina Est',.919,195],['Mascherone Est',.879,225],
+ ['Flaminia Est',.790,251],['Tevere Est',.849,296],['Fabro Est',.899,333],['Montepulciano Est',.899,366],['Lucignano Est',.840,383],['Badia Al Pino Est',.949,398],
+ ['Bisenzio Est',.999,481],['Monte Quiesa Nord (PB)',.899,550],['Magra Est (PB)',.949,603],['Brugnato Est (PB)',.999,623]
+].map(([name,gpl,d],i)=>({id:100+i,dir:'NG',name,ramo:'A1',km:d,d,gpl,bestStop:name==='Flaminia Est',sourceTag:name.includes('(PB)')?'PB':'Autostrade'}));
+const sourceWorkbook={st:[...workbookGN,...workbookNG],ign:[]};
+const workbookGNSummary=t.summaryForDirection('GN',sourceWorkbook);
+const workbookNGSummary=t.summaryForDirection('NG',sourceWorkbook);
+assert.strictEqual(workbookGNSummary.referenceCount,9,'The workbook RIF. group on GN is reproduced by prices at or below the directional mean');
+assert.strictEqual(workbookGNSummary.pbCount,1,'GN has one PB area in the provided workbook');
+assert.strictEqual(workbookGNSummary.bestSelected[0].station.name,'Flaminia Ovest','GN BEST dynamically selects the cheapest station in the current workbook prices');
+assert.strictEqual(workbookNGSummary.referenceCount,10,'The workbook RIF. group on NG is reproduced by prices at or below the directional mean');
+assert.strictEqual(workbookNGSummary.pbCount,3,'NG has three PB areas in the provided workbook');
+assert.strictEqual(workbookNGSummary.bestSelected[0].station.name,'Flaminia Est','NG BEST dynamically selects the cheapest station in the current workbook prices');
+assert(Math.abs(workbookGNSummary.mean50-workbookGNSummary.mean*50)<1e-10,'Workbook summary comparison uses 50 L');
+// BEST must recalculate after changing the total price data, including PB entries.
+const priorBestGN=sourceWorkbook.st[1].gpl;
+sourceWorkbook.st[1].gpl=.700; // PB becomes the new lowest-priced area.
+const changedBestGN=t.summaryForDirection('GN',sourceWorkbook);
+assert.strictEqual(changedBestGN.bestSelected.length,1);
+assert.strictEqual(changedBestGN.bestSelected[0].station.name,'Magra Ovest (PB)','A PB pump may become BEST when its current price is lowest');
+sourceWorkbook.st[1].gpl=priorBestGN;
+sourceWorkbook.st.push({id:999,dir:'GN',name:'Seconda pompa allo stesso prezzo',ramo:'A1',km:520,d:460,gpl:.790,sourceTag:'Autostrade'});
+const tiedBest=t.summaryForDirection('GN',sourceWorkbook);
+assert.strictEqual(tiedBest.bestSelected.length,2,'All pumps tied at the lowest price are marked BEST');
+assert(tiedBest.rows.filter(x=>x.best).every(x=>Math.abs(x.price-tiedBest.minPrice)<.0005),'BEST badges are restricted to the current minimum price');
+
+const observed={gpl:.899,priceOwner:'imported',src:'Autostrade.it',priceHistory:[]};
+t.recordPriceObservation(observed,.899,1000,'Autostrade.it','imported');
+t.recordPriceObservation(observed,.879,2000,'Autostrade.it','imported');
+const trend=t.stationPriceTrend(observed);
+assert(trend&&Math.abs(trend.delta-(-.020))<1e-10,'Price trend compares successive imported observations');
+const userPriceTrend={priceOwner:'user',priceHistory:[
+ {price:.950,ts:1000,owner:'user',source:'prezzo pagato da te'},
+ {price:.800,ts:1500,owner:'imported',source:'Autostrade.it'},
+ {price:.930,ts:2000,owner:'user',source:'prezzo pagato da te'}
+]};
+const userTrend=t.stationPriceTrend(userPriceTrend);
+assert(userTrend&&userTrend.owner==='user'&&Math.abs(userTrend.delta+0.020)<1e-10,'User-paid trend compares only user-entered/user-paid observations');
+const noMixedTrend={priceOwner:'user',priceHistory:[
+ {price:.950,ts:1000,owner:'user',source:'prezzo pagato da te'},
+ {price:.800,ts:1500,owner:'imported',source:'Autostrade.it'},
+ {price:.780,ts:2000,owner:'imported',source:'Autostrade.it'}
+]};
+assert.strictEqual(t.stationPriceTrend(noMixedTrend),null,'Never mix imported list prices with a user-confirmed current price to invent a trend');
+const batchStations=[1,2,3,4].map((id,i)=>({id,priceHistory:[
+ {price:.90+i*.01,ts:1000,owner:'imported',source:'Autostrade.it'},
+ {price:.88+i*.01,ts:2000,owner:'imported',source:'Autostrade.it'}
+]}));
+const routeMeanTrend=t.directionalImportedMeanTrend(batchStations);
+assert(routeMeanTrend&&Math.abs(routeMeanTrend.delta+0.020)<1e-10,'Directional mean trend compares sufficiently complete imported price rounds');
+const incompleteBatches=[{id:1,priceHistory:[{price:.90,ts:1000,owner:'imported',source:'Autostrade.it'},{price:.88,ts:2000,owner:'imported',source:'Autostrade.it'}]}];
+assert.strictEqual(t.directionalImportedMeanTrend(incompleteBatches),null,'An isolated price correction must not be presented as a route-wide average trend');
+assert.strictEqual(t.cloudHasNestedArray({priceHistory:observed.priceHistory}),false,'Price history is Firestore-safe: array of objects, no nested arrays');
+const firestoreDocs=t.cloudSplitState({vehicle:'dacia-sandero-stepway-extreme-my25-eco-g-120',set:t.DEF,
+ trip:{dir:'GN',pos:0,g:390,b:200,m:.2,lastPlan:{stops:[[1,2],[3,4]]}},
+ st:[{id:1,dir:'GN',name:'Flaminia Ovest',ramo:'A1',km:509.1,d:449,gpl:.79,ts:2000,src:'Autostrade.it',bestStop:true,sourceTag:'Autostrade',priceOwner:'imported',priceHistory:observed.priceHistory,ev:[[7,0,22,0,'2026-12-10','2026-12-10']]}],
+ ign:[],log:[],rd:[],trips:[],learn:{samples:{GPL:[],Benzina:[]},dashboardSamples:[],comparisons:[],distanceChecks:[]}});
+assert(Object.values(firestoreDocs).every(doc=>!t.cloudHasNestedArray(doc)),'All cloud documents, including nested route plan and area price history, must be Firestore-safe');
+assert.strictEqual(firestoreDocs.areas.st[0].bestStop,undefined,'Legacy fixed BEST marker is not uploaded to Firestore');
+const unpackedAreas=t.cloudJoinDocs(firestoreDocs).st;
+assert(Array.isArray(unpackedAreas[0].priceHistory)&&unpackedAreas[0].priceHistory.length===2,'Price history must survive Firestore pack/unpack');
+const unpackedStation=t.cloudUnpackStation(t.cloudFirestoreUnpack(firestoreDocs.areas.st[0]));
+assert.strictEqual(JSON.stringify(unpackedStation.ev[0]),JSON.stringify([7,0,22,0,'2026-12-10','2026-12-10']),'Area closures must preserve their tuple form after Firestore serialization');
+console.log('ALL TESTS PASSED');

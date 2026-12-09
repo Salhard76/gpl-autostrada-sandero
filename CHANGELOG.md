@@ -1,4 +1,32 @@
+## v2.11.1 — BEST dinamico (9 dicembre 2026)
+
+- Corretto il significato di BEST: non è legato alle due aree nominate nel foglio, ma identifica automaticamente tutte le aree con il prezzo GPL minimo corrente per ciascuna direzione.
+- Il confronto BEST include l'intero insieme dei prezzi validi della direzione, comprese le aree PB inserite manualmente; se più aree hanno lo stesso prezzo minimo, vengono contrassegnate tutte.
+- Rimossa la vecchia marcatura fissa `bestStop` dai dati locali e cloud, anche durante migrazione e sincronizzazione.
+- RIF. rimane una selezione dinamica dei prezzi pari o inferiori alla media GPL della direzione, coerentemente con le marcature del foglio Excel fornito.
+- PB continua a indicare le aree aggiunte manualmente da Prezzi Benzina.
+
 # CHANGELOG
+
+## v2.11.0 – Riepilogo dinamico, riferimenti corretti e prezzi su 50 L (9 dicembre 2026)
+- Il riepilogo legge le aree e i prezzi correnti dell'app; non usa una copia statica del foglio Excel.
+- Il confronto economico è stato portato da 40 a 50 L, come richiesto. I 50 L sono un benchmark di spesa e non modificano il serbatoio STAKO: 49 L caricabili prudenziali.
+- **BEST** identifica la migliore area dove rifornire secondo il prospetto: Flaminia Ovest per Genova → Napoli e Flaminia Est per Napoli → Genova. È distinto dal prezzo minimo corrente.
+- **RIF.** identifica la selezione dei prezzi più convenienti. Nel prospetto originale corrisponde a prezzo pari o inferiore alla media GPL della direzione; la soglia è ricalcolata sui prezzi attualmente disponibili.
+- **PB** identifica le aree aggiunte manualmente da Prezzi Benzina perché non acquisite dalla lista Autostrade.it.
+- Evidenziati gli intervalli superiori a 60 km, inclusi partenza/prima area e ultima area/destinazione.
+- Aggiunta la cronologia delle rilevazioni GPL per area: il trend confronta solo rilevazioni dello stesso tipo (importate con importate, personali con personali), senza mescolare listini e prezzi pagati.
+- Aggiunto il confronto dell’andamento della media GPL di tratta fra due importazioni con copertura di almeno il 75% delle aree posizionate: le modifiche isolate o le liste parziali non alterano falsamente la media storica.
+- Cronologia prezzi sincronizzata in Firestore e limitata agli ultimi 20 record per area.
+
+## v2.10.0 – Riepilogo dinamico basato sui dati dell'app
+- Aggiunta la scheda di sola visualizzazione “Riepilogo” dopo “Auto”.
+- Le statistiche sono calcolate in tempo reale da aree e prezzi correnti dell'app, non da una copia statica del foglio Excel.
+- Riprodotta la logica del foglio: media GPL per direzione, prezzo minimo BEST, contrassegno RIF. per prezzi pari o inferiori alla media, costo comparativo per 40 L, distanze progressive e intervalli tra aree.
+- Aggiunti indicatori per prezzi mancanti, aree non posizionate, chiusure diurne, distanza residua dopo l'ultima area censita e risparmio sul benchmark da 40 L.
+- La vista si aggiorna dopo importazioni, modifiche ai prezzi, rifornimenti e sincronizzazioni Firebase.
+- Barra inferiore adattata a cinque schede mantenendo le dimensioni compatte per smartphone.
+
 
 ## v2.9.0 – Piano compatto per smartphone
 - La schermata Piano mostra una sola sosta consigliata; alternative e costo delle soste successive sono in un pannello richiudibile.
@@ -106,3 +134,4 @@
 
 ## Limite Android Auto
 La PWA non è un'app Android Auto autonoma. Il collegamento alla sosta apre Google Maps per trasferire la destinazione al navigatore. Per comparire direttamente nel launcher Android Auto occorre una companion app Android nativa, compatibile con le categorie ammesse e con la revisione Google Play.
+
