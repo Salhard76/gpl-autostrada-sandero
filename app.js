@@ -13,6 +13,32 @@ const LAB={cap:'GPL caricabile operativo (L)',cons:'Consumo GPL di riferimento (
 const LIMITS={cap:[10,60],cons:[4,18],consB:[3,15],pB:[.5,5],c:[.5,1.8],res:[0,150],bRes:[0,300],pen:[0,30],v:[30,130],pD:[0,3]};
 let S=load();
 let IMPORT_DIR='GN';
+function cleanImportedAreaData(area){
+ if(!area||typeof area!=='object')return area;
+ const sourceNotes=Array.isArray(area.eventNotes)?area.eventNotes:[];
+ // Conserviamo solo le note che descrivono la chiusura dell'intera area o del distributore.
+ // Una nota senza orari resta visibile per verifica manuale e l'area non viene proposta.
+ const wholeNotes=sourceNotes.filter(isWholeStationClosure);
+ const retainedNotes=wholeNotes.filter(note=>{const events=parseEvents(note);return !events.length||events.some(closureOverlapsDaytime)});
+ const events=retainedNotes.flatMap(parseEvents).filter(closureOverlapsDaytime);
+ // Se manca il testo originale non possiamo sapere se una vecchia tupla riguardava
+ // l'intera area o un servizio accessorio: la scartiamo invece di bloccare un distributore.
+ area.ev=events;
+ area.eventNotes=retainedNotes;
+ const unknownClosure=retainedNotes.some(note=>parseEvents(note).length===0);
+ area.unavailable=unknownClosure;
+ delete area.closureNeedsCheck;
+ delete area.serviceNotes;
+ delete area.fuelStation;
+ delete area.brands;
+ delete area.services;
+ delete area.chargingStations;
+ delete area.otherFuelPrices;
+ if(Array.isArray(area.importIssues))area.importIssues=area.importIssues.filter(v=>/(?:GPL|prezzo|chius|posizion|direzione|km autostradale|personale confermato)/i.test(String(v))&&!/(?:camper|servizi? igienici|bagni|ristoro|ristorante|ricarica|colonnina|elettric|adblue|metano|benzina|gasolio|diesel|\bHVO\b)/i.test(String(v))&&!/chiusura area segnalata ma orario\/data non leggibili|chiusura dell'intera area segnalata senza data/i.test(String(v)));
+ if(unknownClosure){area.importIssues=[...new Set([...(area.importIssues||[]),'Chiusura dell’intera area segnalata senza data/orario interpretabile: verifica manualmente.'])];}
+ else if(Array.isArray(area.importIssues)){area.importIssues=area.importIssues.filter(v=>!/chiusura area segnalata senza orario|chiusura dell'intera area segnalata senza data/i.test(String(v)));}
+ return area;
+}
 function load(){
  try{
   const j=JSON.parse(localStorage.getItem(KEY));
@@ -23,6 +49,7 @@ function load(){
      x.gpl=null;x.ts=0;x.src='elenco base · prezzo da inserire';
     }
     if(!Array.isArray(x.ev))x.ev=[];
+    cleanImportedAreaData(x);
     if(!x.priceOwner&&/manuale|inserito da te|rifornimento registrato|prezzo pagato da te/i.test(String(x.src||'')))x.priceOwner='user';
    });
    const oldSet=j.set||{};
@@ -35,7 +62,7 @@ function load(){
    const trip={dir:'GN',pos:0,g:'',b:'',m:.2,...j.trip};
    if(wasGeneric&&j.trip?.m===.1)trip.m=.2;
    const learn={...EMPTY_LEARN(),...(j.learn||{}),samples:{...EMPTY_LEARN().samples,...(j.learn?.samples||{})},fullAnchors:{...EMPTY_LEARN().fullAnchors,...(j.learn?.fullAnchors||{})},fuelSinceFull:{...EMPTY_LEARN().fuelSinceFull,...(j.learn?.fuelSinceFull||{})},dashboardSamples:Array.isArray(j.learn?.dashboardSamples)?j.learn.dashboardSamples:[],manualOverride:{...EMPTY_LEARN().manualOverride,...(j.learn?.manualOverride||{})},comparisons:Array.isArray(j.learn?.comparisons)?j.learn.comparisons:[],distanceChecks:Array.isArray(j.learn?.distanceChecks)?j.learn.distanceChecks:[]};
-   return {...j,vehicle:VEHICLE_ID,st:j.st,ign:Array.isArray(j.ign)?j.ign:[],log:Array.isArray(j.log)?j.log:[],rd:Array.isArray(j.rd)?j.rd:[],trips:Array.isArray(j.trips)?j.trips:[],learn,set:settings,trip};
+   return {...j,vehicle:VEHICLE_ID,st:j.st,ign:Array.isArray(j.ign)?j.ign.map(cleanImportedAreaData):[],log:Array.isArray(j.log)?j.log:[],rd:Array.isArray(j.rd)?j.rd:[],trips:Array.isArray(j.trips)?j.trips:[],learn,set:settings,trip};
   }
  }catch(e){}
  return{vehicle:VEHICLE_ID,st:SEED.map((r,i)=>({id:i+1,dir:r[0],name:r[1],ramo:r[2],km:r[3],d:r[4],gpl:null,ts:0,src:'elenco base · prezzo da inserire',ev:[]})),ign:[],log:[],rd:[],trips:[],learn:EMPTY_LEARN(),set:{...DEF},trip:{dir:'GN',pos:0,g:'',b:'',m:.2}};
@@ -52,7 +79,7 @@ function persistLocal(markModified=true,queueCloud=true){
  return true;
 }
 const save=()=>persistLocal(true,true);
-const invalidatePlan=()=>{if($('#res'))$('#res').innerHTML='';if($('#drive'))$('#drive').innerHTML='';if(S?.trip)S.trip.lastPlan=null;};
+const invalidatePlan=()=>{if($('#res'))$('#res').innerHTML='';if(S?.trip)S.trip.lastPlan=null;};
 const eu=n=>(Number(n)||0).toFixed(2).replace('.',',')+' €',p3=n=>(Number(n)||0).toFixed(3).replace('.',','),
  nk=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)/g,'').replace(/[^a-z0-9]/g,''),
  esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
@@ -78,19 +105,49 @@ function applyImportedPrice(station,price,source,stamp,force=false){
 /* ---------- importazione liste: Autostrade.it e testo copiato da Prezzi Benzina ---------- */
 function parseEvents(seg){
  const out=[],re=/dalle ore\s+(\d{1,2}):(\d{2})\s+alle ore\s+(\d{1,2}):(\d{2})\s+dal giorno\s+(\d{1,2})\/(\d{1,2})\/(\d{4})\s+al giorno\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/gi;
- for(const m of seg.matchAll(re))out.push([+m[1],+m[2],+m[3],+m[4],`${m[7]}-${m[6]}-${m[5]}`,`${m[10]}-${m[9]}-${m[8]}`]);
+ for(const m of String(seg||'').matchAll(re))out.push([+m[1],+m[2],+m[3],+m[4],`${m[7]}-${m[6]}-${m[5]}`,`${m[10]}-${m[9]}-${m[8]}`]);
  return out;
 }
 function extractAreaEvents(seg){
  const m=String(seg||'').match(/EVENTI_AREA\s*:\s*([\s\S]*?)(?=\n\s*(?:SERVIZI_GENERICI|SERVIZI_BRAND|Stazione di rifornimento|Stazione di ricarica elettrica)\s*:|$)/i);
  return m?m[1].split('\n').map(x=>x.replace(/^[-•\s]+/,'').trim()).filter(Boolean):[];
 }
-function extractServiceNotes(seg){
- return String(seg||'').split('\n').map(x=>x.trim()).filter(x=>x.length>12&&/(?:servizi igienici|camper service|accessibil|ascensore|piano interrato|temporaneamente chius|servizio .* chius|non disponibile)/i.test(x));
-}
 function isWholeStationClosure(note){
- const s=String(note||'').trim();
- return /^(?:l['’]?\s*)?area di servizio\b[^,;]{0,100}\b(?:è|e['’])\s*chius/i.test(s)||/^(?:la\s+)?stazione di rifornimento\b[^,;]{0,80}\b(?:è|e['’])?\s*chius/i.test(s)||/\bdistributore\s+(?:è|e['’])?\s*chius/i.test(s);
+ const s=String(note||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ return /^(?:l['’]?\s*)?area di servizio\b[^,;]{0,120}\b(?:e['’]?|è)\s*chius/.test(s)
+  || /^(?:la\s+)?stazione di rifornimento\b[^,;]{0,100}\b(?:e['’]?|è)\s*chius/.test(s)
+  || /^(?:il\s+)?distributore\b[^,;]{0,100}\b(?:e['’]?|è)\s*chius/.test(s);
+}
+// La pianificazione considera solo la fascia 07:00–22:00. Le chiusure che
+// toccano anche solo una parte di questa fascia vengono mantenute; quelle
+// interamente notturne (ad es. 22:00–06:00) vengono ignorate.
+function closureOverlapsDaytime(event){
+ if(!Array.isArray(event)||event.length<6)return false;
+ const [h1,m1,h2,m2,ds,de]=event;
+ const hours=[h1,h2].map(Number),minutes=[m1,m2].map(Number);
+ if(hours.some(v=>!Number.isInteger(v)||v<0||v>23)||minutes.some(v=>!Number.isInteger(v)||v<0||v>59))return false;
+ const start=hours[0]*60+minutes[0],end=hours[1]*60+minutes[1];
+ const dayStart=7*60,dayEnd=22*60;
+ const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''))&&Number.isFinite(+new Date(v+'T00:00:00'));
+ if(!validDate(ds)||!validDate(de))return false;
+ if(end<=start){
+  // Intervallo notturno: parte prima della mezzanotte e termina il giorno dopo.
+  return start<dayEnd || end>dayStart;
+ }
+ return start<dayEnd && end>dayStart;
+}
+function extractDaytimeClosures(seg){
+ const notes=extractAreaEvents(seg),events=[],keptNotes=[],unparsed=[];
+ for(const note of notes){
+  if(!isWholeStationClosure(note))continue;
+  const parsed=parseEvents(note);
+  if(!parsed.length){unparsed.push(note);continue;}
+  for(const event of parsed){
+   if(closureOverlapsDaytime(event)){events.push(event);keptNotes.push(note)}
+  }
+ }
+ const unique=new Map(events.map(e=>[JSON.stringify(e),e]));
+ return{events:[...unique.values()],notes:[...new Set(keptNotes)],unparsed:[...new Set(unparsed)]};
 }
 function explicitDirection(txt){
  const s=String(txt||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -119,34 +176,36 @@ function parseAutostrade(lines){
   const name=(lines[j]||'').replace(/^NOME_AREA\s*:\s*/i,'').trim(),end=ix[k+1]??lines.length,seg=lines.slice(i,end).join('\n');
   const dm=seg.match(/Direzione\s+([^,\n]+),?\s*al\s*km\s*([\d.,]+)/i)||seg.match(/km\s*([\d.,]+).*?Direzione\s+([^\n]+)/i);
   let dirT='',km=null;if(dm){if(/^Direzione/i.test(dm[0])){dirT=dm[1].trim();km=num(dm[2])}else{km=num(dm[1]);dirT=dm[2].trim()}}
-  const gplLine=seg.match(/GPL\s*:/i),gm=seg.match(/GPL\s*:\s*(?:€\s*)?([\d]+[.,]\d{1,3})\s*(?:\/\s*L)?/i),gpl=gm?num(gm[1]):null;
+  // Legge esclusivamente il prezzo GPL. Benzina, gasolio, metano, AdBlue,
+  // ricariche elettriche e marchi/servizi non entrano nel modello dati.
+  const gplLine=seg.match(/^\s*GPL\s*:\s*$/im)||seg.match(/^\s*GPL\s*:\s*(?:€\s*)?([\d]+[.,]\d{1,3})/im);
+  const gm=seg.match(/^\s*GPL\s*:\s*(?:\n\s*)?(?:€\s*)?([\d]+[.,]\d{1,3})\s*(?:\/\s*L)?/im),gpl=gm?num(gm[1]):null;
   const rm=lines[i].match(/Autostrada\s*:\s*([A-Z0-9/]+)/i),branchM=seg.match(/RAMO\s*:\s*([\s\S]*?)(?=\n\s*Direzione\b|$)/i);
   const branchText=branchM?branchM[1].split('\n').map(v=>v.trim()).find(Boolean):'';
-  const ramo=branchText|| (rm?road(rm[1]):'');
-  const stationM=seg.match(/Stazione di rifornimento\s*:\s*([^\n]+)/i),eventNotes=extractAreaEvents(seg),serviceNotes=extractServiceNotes(seg),ev=parseEvents(seg),issues=[];
-  if(!gplLine)issues.push('Prezzo GPL non presente nella lista: verificare disponibilità e inserire il prezzo manualmente.');
-  else if(!priceOK(gpl))issues.push('Prezzo GPL presente ma non riconosciuto: inserimento manuale necessario.');
-  if(!Number.isFinite(km))issues.push('Km autostradale non riconosciuto: collocazione manuale necessaria.');
-  if(!stationM)issues.push('Stazione di rifornimento non indicata nella scheda.');
-  eventNotes.forEach(note=>{const fullClose=isWholeStationClosure(note);const serviceLimit=/chius|interrott|inaccessib/i.test(note);issues.push((fullClose?'CHIUSURA AREA / DISTRIBUTORE: ':serviceLimit?'Limitazione di un servizio (non implica GPL indisponibile): ':'Nota servizi: ')+note)});
-  serviceNotes.forEach(note=>{if(!eventNotes.includes(note))issues.push('Nota servizi: '+note)});
-  return{name,ramo,km:Number.isFinite(km)?km:null,dirT,explicitDir:explicitDirection(dirT),dir:directionFromText(dirT,name),gpl:priceOK(gpl)?gpl:null,hasGplLine:!!gplLine,
-   fuelStation:stationM?stationM[1].trim():'',ev,eventNotes,serviceNotes,unavailable:eventNotes.some(isWholeStationClosure)&&ev.length===0,issues,rawSource:'Autostrade.it'};
+  const ramo=branchText|| (rm?road(rm[1]):''),closure=extractDaytimeClosures(seg),issues=[];
+  if(!gplLine)issues.push('Prezzo GPL non presente nell’elenco: inseriscilo manualmente se il distributore lo vende.');
+  else if(!priceOK(gpl))issues.push('Prezzo GPL presente ma non leggibile: inserimento manuale necessario.');
+  if(!Number.isFinite(km))issues.push('Km autostradale non riconosciuto: posizione da completare manualmente.');
+  closure.notes.forEach(note=>issues.push('CHIUSURA DIURNA PROGRAMMATA: '+note));
+  closure.unparsed.forEach(note=>issues.push('Chiusura area segnalata ma orario/data non leggibili: verifica manualmente.'));
+  return{name,ramo,km:Number.isFinite(km)?km:null,explicitDir:explicitDirection(dirT),dir:directionFromText(dirT,name),
+   gpl:priceOK(gpl)?gpl:null,ev:closure.events,eventNotes:[...closure.notes,...closure.unparsed],
+   unavailable:closure.unparsed.length>0,issues};
  }).filter(x=>x.name&&x.ramo);
 }
 function parseLoose(lines){
  const out=[];
  for(let i=0;i<lines.length;i++){
-  let p=null,context='';
+  let p=null;
   const nearby=lines.slice(Math.max(0,i-2),Math.min(lines.length,i+3));
   for(let k=0;k<nearby.length;k++){
    const ln=nearby[k];if(!/GPL/i.test(ln))continue;
    const m=ln.match(/GPL[^\d]{0,24}(\d{1,2}[.,]\d{2,3})|(\d{1,2}[.,]\d{2,3})[^\n]{0,16}GPL/i);
-   if(m){p=num(m[1]||m[2]);context=nearby.join(' ');break}
+   if(m){p=num(m[1]||m[2]);break}
    for(let z=Math.max(0,k-1);z<=Math.min(nearby.length-1,k+1);z++){
     if(/benzina|gasolio|diesel/i.test(nearby[z]))continue;
     const pm=nearby[z].match(/(?:€\s*)?(\d[.,]\d{2,3})\s*(?:€|eur|€\/l|\/l)?/i);
-    if(pm&&priceOK(num(pm[1]))){p=num(pm[1]);context=nearby.join(' ');break}
+    if(pm&&priceOK(num(pm[1]))){p=num(pm[1]);break}
    }
    if(p)break;
   }
@@ -159,7 +218,7 @@ function parseLoose(lines){
   let name='';
   for(let z=Math.min(i,lines.length-1);z>=Math.max(0,i-6);z--){const v=lines[z].replace(/\s+/g,' ').trim();if(v.length>2&&/[a-zàèìòù]/i.test(v)&&!ignored.test(v)&&!/^(?:direzione|verso|autostrada|km\b|gpl\b|benzina\b|gasolio\b|diesel\b)/i.test(v)&&!/\bA\s*0*\d{1,2}\b.*\bkm\.?\s*\d|GPL|\d[.,]\d{2,3}\s*€|km\.?\s*\d/i.test(v)){name=v;break}}
   if(!name)continue;
-  const item={name,ramo:roadMatch?road(roadMatch):'',km:kmMatch?num(kmMatch):null,dir,explicitDir:explicitDirection((areaLines.join(' ').match(/Direzione\s+([^,;]+)/i)||[])[1]||''),dirT:context,gpl:p,hasGplLine:true,ev:[],eventNotes:[],serviceNotes:[],issues:[],rawSource:'Prezzi Benzina'};
+  const item={name,ramo:roadMatch?road(roadMatch):'',km:kmMatch?num(kmMatch):null,dir,explicitDir:explicitDirection((areaLines.join(' ').match(/Direzione\s+([^,;]+)/i)||[])[1]||''),gpl:p,ev:[],eventNotes:[],issues:[]};
   if(!out.some(x=>nk(x.name)===nk(item.name)&&x.ramo===item.ramo))out.push(item);
  }
  return out;
@@ -230,7 +289,7 @@ function importAreaRecord(x,selectedDir,source,stamp,force){
  let station=matchStation(candidate,dir),created=false;
  if(!station&&Number.isFinite(candidate.d)){
   const id=stamp+Math.floor(Math.random()*100000)+S.st.length;
-  station={id,dir,name:x.name,ramo:x.ramo,km:hasNum(x.km)?+x.km:null,d:candidate.d,gpl:null,ts:0,src:source,priceOwner:'imported',fuelStation:x.fuelStation||'',ev:x.ev||[],eventNotes:x.eventNotes||[],serviceNotes:x.serviceNotes||[],importIssues:[],importedAt:stamp,importSource:source};
+  station={id,dir,name:x.name,ramo:x.ramo,km:hasNum(x.km)?+x.km:null,d:candidate.d,gpl:null,ts:0,src:source,priceOwner:'imported',ev:x.ev||[],eventNotes:x.eventNotes||[],importIssues:[],importedAt:stamp,importSource:source};
   S.st.push(station);created=true;issues.push('Posizione progressiva stimata usando l’area più vicina sullo stesso ramo: verifica il km da partenza se necessario.');
  }
  if(!station){
@@ -238,10 +297,12 @@ function importAreaRecord(x,selectedDir,source,stamp,force){
   addPending({...candidate,dir,src:source,d:null,issues:why});
   return{status:'pending',issues:why,dir};
  }
- station.name=x.name||station.name;station.ramo=x.ramo||station.ramo;if(x.fuelStation)station.fuelStation=x.fuelStation;
+ station.name=x.name||station.name;station.ramo=x.ramo||station.ramo;
+ // Non importare marchi, ristoro o servizi: al piano servono solo posizione, GPL e chiusure dell'area.
+ delete station.fuelStation;delete station.serviceNotes;
  if(hasNum(x.km))station.km=+x.km;
  if(Number.isFinite(candidate.d))station.d=candidate.d;
- station.importedAt=stamp;station.importSource=source;if(source==='Autostrade.it'){station.eventNotes=x.eventNotes||[];station.serviceNotes=x.serviceNotes||[];station.ev=x.ev||[];station.unavailable=!!x.unavailable;}
+ station.importedAt=stamp;station.importSource=source;if(source==='Autostrade.it'){station.eventNotes=x.eventNotes||[];delete station.serviceNotes;station.ev=x.ev||[];station.unavailable=!!x.unavailable;delete station.closureNeedsCheck;}
  const noGplIssue=issues.some(v=>/prezzo GPL non presente|prezzo GPL presente ma non riconosciuto/i.test(v));
  if(!priceOK(x.gpl)){
   if(station.priceOwner==='user'&&priceOK(station.gpl)){
@@ -527,6 +588,53 @@ function cloudClone(value){
  try{return JSON.parse(JSON.stringify(value===undefined?null:value));}catch(e){return null;}
 }
 function cloudArray(value){return Array.isArray(value)?value:[]}
+const CLOUD_ARRAY_TAG='__gpl_array_value_v1__';
+// Firestore non accetta un array come elemento diretto di un altro array.
+// La precedente conversione copriva solo gli eventi delle aree; altre copie
+// degli stessi dati potevano comparire in trip.lastPlan o nello storico.
+// Questa codifica ricorsiva copre ogni documento e ripristina gli array originali.
+function cloudFirestorePack(value){
+ if(Array.isArray(value))return value.map(item=>Array.isArray(item)?{[CLOUD_ARRAY_TAG]:cloudFirestorePack(item)}:cloudFirestorePack(item));
+ if(value&&typeof value==='object'){
+  const out={};for(const [key,item] of Object.entries(value)){if(item!==undefined)out[key]=cloudFirestorePack(item)}return out;
+ }
+ return value;
+}
+function cloudFirestoreUnpack(value){
+ if(Array.isArray(value))return value.map(cloudFirestoreUnpack);
+ if(value&&typeof value==='object'){
+  const keys=Object.keys(value);
+  if(keys.length===1&&Array.isArray(value[CLOUD_ARRAY_TAG]))return cloudFirestoreUnpack(value[CLOUD_ARRAY_TAG]);
+  const out={};for(const [key,item] of Object.entries(value))out[key]=cloudFirestoreUnpack(item);return out;
+ }
+ return value;
+}
+function cloudHasNestedArray(value,inArray=false){
+ if(Array.isArray(value))return inArray||value.some(item=>cloudHasNestedArray(item,true));
+ if(value&&typeof value==='object')return Object.values(value).some(item=>cloudHasNestedArray(item,false));
+ return false;
+}
+// Firestore rejects arrays that directly contain other arrays. Autostrade closure
+// events are stored locally as compact tuples [h1,m1,h2,m2,startDate,endDate].
+// Encode each tuple as a map for Firestore, then restore the tuple format on read
+// so the existing planner and closure logic remain unchanged.
+function cloudPackEvents(events){
+ return cloudArray(events).map(e=>{
+  if(Array.isArray(e))return {startHour:Number(e[0])||0,startMinute:Number(e[1])||0,endHour:Number(e[2])||0,endMinute:Number(e[3])||0,startDate:String(e[4]||''),endDate:String(e[5]||'')};
+  if(e&&typeof e==='object')return {startHour:Number(e.startHour??e.h1)||0,startMinute:Number(e.startMinute??e.m1)||0,endHour:Number(e.endHour??e.h2)||0,endMinute:Number(e.endMinute??e.m2)||0,startDate:String(e.startDate??e.ds??''),endDate:String(e.endDate??e.de??'')};
+  return null;
+ }).filter(Boolean);
+}
+function cloudPackStation(station){
+ const safe=cloudClone(station)||{};
+ safe.ev=cloudPackEvents(safe.ev);
+ return safe;
+}
+function cloudUnpackStation(station){
+ const safe=cloudClone(station)||{};
+ safe.ev=cloudArray(safe.ev).map(e=>Array.isArray(e)?e:[Number(e.startHour??e.h1)||0,Number(e.startMinute??e.m1)||0,Number(e.endHour??e.h2)||0,Number(e.endMinute??e.m2)||0,String(e.startDate??e.ds??''),String(e.endDate??e.de??'')]);
+ return safe;
+}
 function cloudUnique(values){return [...new Set(cloudArray(values).filter(Boolean))]}
 function cloudFreshness(x){return Math.max(Number(x?.updatedAt)||0,Number(x?.importedAt)||0,Number(x?.ts)||0,Number(x?.t)||0)}
 function cloudUnion(remote,local,keyFn){
@@ -549,18 +657,25 @@ function cloudMergeStation(remote,local){
   const chosen=rUser&&lUser?(Number(l.ts||0)>=Number(r.ts||0)?l:r):(lUser?l:r);
   merged={...merged,gpl:chosen.gpl,ts:chosen.ts,src:chosen.src,priceOwner:'user'};
  }
- // An import from Autostrade can refresh closures, notes and station brand, but must
- // never replace a user-confirmed price.
+ // L'importazione più recente sostituisce le chiusure precedenti; il prezzo
+ // personale confermato resta invece sempre prioritario.
  const imported=Number(l.importedAt||0)>=Number(r.importedAt||0)?l:r;
  if(Number(imported.importedAt||0)>0){
-  for(const k of ['fuelStation','ev','eventNotes','serviceNotes','unavailable','importedAt','importSource','importHadGpl','importMissingGpl']){
+  for(const k of ['ev','eventNotes','unavailable','importedAt','importSource','importHadGpl','importMissingGpl']){
    if(imported[k]!==undefined)merged[k]=cloudClone(imported[k]);
   }
+  // Gli avvisi di importazione seguono l'ultima lista: una chiusura o un prezzo
+  // mancante non devono restare segnalati dopo che una nuova lista li risolve.
+  merged.importIssues=cloudUnique(imported.importIssues||[]).filter(v=>/(?:GPL|prezzo|chius|posizion|direzione|km autostradale|personale confermato)/i.test(String(v)));
+  merged.unavailable=!!imported.unavailable;
  }
- merged.importIssues=cloudUnique([...(r.importIssues||[]),...(l.importIssues||[])]);
- merged.eventNotes=cloudUnique([...(r.eventNotes||[]),...(l.eventNotes||[])]);
- merged.serviceNotes=cloudUnique([...(r.serviceNotes||[]),...(l.serviceNotes||[])]);
- merged.ev=Array.isArray(imported.ev)?cloudClone(imported.ev):(merged.ev||[]);
+ if(!(Number(imported.importedAt||0)>0))merged.importIssues=cloudUnique([...(r.importIssues||[]),...(l.importIssues||[])]).filter(v=>/(?:GPL|prezzo|chius|posizion|direzione|km autostradale|personale confermato)/i.test(String(v)));
+ const closureNotes=cloudUnique(imported.eventNotes||[]).filter(note=>isWholeStationClosure(note)&&(!parseEvents(note).length||parseEvents(note).some(closureOverlapsDaytime)));
+ merged.eventNotes=closureNotes;delete merged.serviceNotes;delete merged.fuelStation;
+ const noteEvents=closureNotes.flatMap(parseEvents).filter(closureOverlapsDaytime);
+ merged.ev=noteEvents;
+ const unknownClosure=closureNotes.some(note=>parseEvents(note).length===0);
+ merged.unavailable=unknownClosure||!!imported.unavailable;delete merged.closureNeedsCheck;
  // Keep user-defined location fields from the newer record unless missing.
  for(const k of ['id','dir','name','ramo','km','d'])if(merged[k]===undefined||merged[k]===null)merged[k]=l[k]??r[k];
  return merged;
@@ -608,19 +723,25 @@ function cloudSplitState(state){
  const safe=cloudClone(state)||{};
  const docs={
   base:{vehicle:safe.vehicle||VEHICLE_ID,set:safe.set||DEF,trip:safe.trip||{}},
-  areas:{st:cloudArray(safe.st),ign:cloudArray(safe.ign)},
+  // Closure events in st/ign were tuples (arrays inside arrays). Convert them
+  // to Firestore maps before writing; Firestore does not support nested arrays.
+  areas:{st:cloudArray(safe.st).map(cloudPackStation),ign:cloudArray(safe.ign).map(cloudPackStation)},
   records:{log:cloudArray(safe.log),rd:cloudArray(safe.rd),trips:cloudArray(safe.trips)},
   learning:{learn:safe.learn||EMPTY_LEARN()}
  };
  for(const [name,data] of Object.entries(docs)){
-  const bytes=new TextEncoder().encode(JSON.stringify(data)).length;
+  const packed=cloudFirestorePack(data);
+  if(cloudHasNestedArray(packed))throw new Error(`La sezione ${name} contiene ancora array annidati: sincronizzazione interrotta per proteggere i dati locali.`);
+  docs[name]=packed;
+  const bytes=new TextEncoder().encode(JSON.stringify(packed)).length;
   if(bytes>850000)throw new Error(`I dati della sezione ${name} occupano ${Math.round(bytes/1024)} KB: oltre il limite prudenziale di sincronizzazione. Esporta prima un backup e riduci lo storico.`);
  }
  return docs;
 }
 function cloudJoinDocs(docs){
+ docs=cloudFirestoreUnpack(docs||{});
  const b=docs.base||{},a=docs.areas||{},r=docs.records||{},l=docs.learning||{};
- return{vehicle:b.vehicle||VEHICLE_ID,set:b.set||{...DEF},trip:b.trip||{dir:'GN',pos:0,g:'',b:'',m:.2},st:a.st||[],ign:a.ign||[],log:r.log||[],rd:r.rd||[],trips:r.trips||[],learn:l.learn||EMPTY_LEARN()};
+ return{vehicle:b.vehicle||VEHICLE_ID,set:b.set||{...DEF},trip:b.trip||{dir:'GN',pos:0,g:'',b:'',m:.2},st:cloudArray(a.st).map(x=>cleanImportedAreaData(cloudUnpackStation(x))),ign:cloudArray(a.ign).map(x=>cleanImportedAreaData(cloudUnpackStation(x))),log:r.log||[],rd:r.rd||[],trips:r.trips||[],learn:l.learn||EMPTY_LEARN()};
 }
 function cloudBackupLocal(){
  try{
@@ -738,34 +859,30 @@ function mapsDirectionsUrl(station){
  const dest=[station.name,station.ramo,hasNum(station.km)?`km ${station.km}`:'',station.dir==='GN'?'direzione Napoli':'direzione Genova','Italia'].filter(Boolean).join(' ');
  return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode=driving';
 }
-function renderDrivePanel(rec,P,o){
- const el=$('#drive');if(!el)return;
- if(!rec||!rec.best){el.innerHTML='';return}
- const x=rec.best,station=x.s,distance=x.distance,url=mapsDirectionsUrl(station);
- el.innerHTML=`<div class="card drive-card"><small>AZIONI PER LA SOSTA CONSIGLIATA · ${esc(station.name)} · ${Math.round(distance)} km</small><a class="map-link" href="${url}" target="_blank" rel="noopener">Apri questa area in Google Maps</a><button type="button" class="pri" data-record-stop="${station.id}">Registra qui litri e spesa</button><small class="drive-warning">La quantità mostrata nel piano è indicativa. Dopo il rifornimento inserisci i litri e l’importo effettivi; l’app aggiornerà il viaggio.</small></div>`;
-}
 function show(){
  const t=S.trip,s=S.set,ge=(+t.g||0)/Math.max(.1,s.c),o={dir:t.dir,pos:t.pos,g:ge,b:t.b,m:t.m,dep:depT()},rec=recommendNextStop(o);
  const P=rec.best?plan({...o,firstStopId:rec.best.s.id}):null;
  const safe=Math.floor(rec.safeKm),gInput=Math.round(+t.g||0);
- let h=`<div class="sign"><small>FINESTRA PRUDENZIALE DI RICERCA · GPL</small><div class="big">${safe} km</div><small>percorribili dalla posizione attuale prima di intaccare la riserva protetta di ${Math.round(s.res)} km, con margine +${Math.round(t.m*100)}%</small><div class="st"><small>Cruscotto: ${gInput} km · autonomia corretta: circa ${Math.round(ge)} km · GPL stimato nel serbatoio: ${rec.startL.toFixed(1).replace('.',',')} L</small></div></div>`;
+ let h=`<div class="sign"><small>FINESTRA SICURA DI RICERCA GPL</small><div class="big">${safe} km</div><small>Spazio prudenziale prima della riserva protetta di ${Math.round(s.res)} km · margine +${Math.round(t.m*100)}%</small></div>`;
  if(rec.best){
   const b=rec.best,planFirst=P&&!P.impossible?P.stops.find(x=>x.s.id===b.s.id):null,litres=planFirst?planFirst.L:b.refill;
-  h+=`<div class="card drive-card"><small>SCELTA CONSIGLIATA · PREZZO PIÙ BASSO ENTRO LA FINESTRA SICURA</small><div class="drive-name">${esc(b.s.name)}</div><div class="drive-meta">${esc(b.s.ramo)} · km ${esc(b.s.km)} · ${Math.round(b.distance)} km da qui</div><div class="drive-stats"><div><b>${p3(b.s.gpl)} €/L</b><small>prezzo GPL</small></div><div><b>${Math.max(0,litres).toFixed(1).replace('.',',')} L</b><small>acquisto stimato</small></div><div><b>${Math.round(b.arrivalRange)} km</b><small>residui stimati all’arrivo</small></div></div><small>Riserva protetta prevista: ${Math.round(s.res)} km. Prezzo: ${esc(age(b.s))}.${b.stale?' Attenzione: dato più vecchio di 7 giorni.':''}</small></div>`;
+  h+=`<div class="card drive-card"><small>PRIMA SCELTA · GPL PIÙ CONVENIENTE IN SICUREZZA</small><div class="drive-name">${esc(b.s.name)}</div><div class="drive-meta">${esc(b.s.ramo)} · km ${esc(b.s.km)} · ${Math.round(b.distance)} km da qui</div><div class="drive-stats"><div><b>${p3(b.s.gpl)} €/L</b><small>prezzo GPL</small></div><div><b>${Math.max(0,litres).toFixed(1).replace('.',',')} L</b><small>litri stimati</small></div><div><b>${Math.round(b.arrivalRange)} km</b><small>autonomia all’arrivo</small></div></div><small>Cruscotto ${gInput} km · corretto ${Math.round(ge)} km · riserva protetta ${Math.round(s.res)} km. Prezzo ${esc(age(b.s))}.${b.stale?' Dato più vecchio di 7 giorni.':''}</small><a class="map-link" href="${mapsDirectionsUrl(b.s)}" target="_blank" rel="noopener">Apri area in Google Maps</a><button type="button" class="pri" data-record-stop="${b.s.id}">Registra rifornimento qui</button></div>`;
+  const more=[];
   if(rec.candidates.length>1){
-   h+='<div class="card"><small>ALTERNATIVE RAGGIUNGIBILI IN SICUREZZA · ordinate per prezzo</small>';
-   rec.candidates.slice(1,4).forEach(x=>{h+=`<div class="r"><div><b>${esc(x.s.name)}</b><small>${Math.round(x.distance)} km · arrivo con circa ${Math.round(x.arrivalRange)} km residui</small></div><div class="pr">${p3(x.s.gpl)} €/L</div></div>`});h+='</div>';
+   more.push('<b>Altre aree raggiungibili in sicurezza</b>');
+   rec.candidates.slice(1,4).forEach(x=>{more.push(`<div class="r"><div><b>${esc(x.s.name)}</b><small>${Math.round(x.distance)} km · circa ${Math.round(x.arrivalRange)} km residui</small></div><div class="pr">${p3(x.s.gpl)} €/L</div></div>`)});
   }
   if(P&&!P.impossible){
-   h+=`<div class="sign"><small>SPESA CARBURANTE STIMATA PER IL RESTO DEL VIAGGIO</small><div class="big">${eu(P.spend)}</div>`;
-   P.stops.forEach((x,i)=>{const e=eta(x.s,o.dep,i);h+=`<div class="st"><b>${i===0?'Prima sosta · ':''}${esc(x.s.name)}</b> · ${esc(x.s.ramo)} km ${esc(x.s.km)}<br>${x.L.toFixed(1).replace('.',',')} L a ${p3(x.s.gpl)} = <b>${eu(x.L*x.s.gpl)}</b><small>arrivo previsto ${hm(e)} · fonte: ${esc(x.s.src||'non indicata')} (${age(x.s)})</small></div>`});
-   h+=`<div class="st"><small>Arrivo con circa ${Math.round(P.end)} km di GPL${P.br>1?` · benzina utilizzata come supporto per circa ${Math.ceil(P.br)} km`:''}. La riserva non è conteggiata come carburante disponibile per il piano.</small></div></div>`;
-  }else h+='<div class="card wa"><small>La prima sosta è raggiungibile in sicurezza, ma con i prezzi e le autonomie attuali non riesco a simulare in modo affidabile tutto il resto del percorso. Dopo il rifornimento aggiorna i dati e ricalcola.</small></div>';
+   more.push(`<div class="route-cost"><small>SPESA GPL / BENZINA STIMATA PER IL RESTO DEL VIAGGIO</small><b>${eu(P.spend)}</b></div>`);
+   P.stops.slice(1).forEach((x,i)=>{const e=eta(x.s,o.dep,i+1);more.push(`<div class="r"><div><b>Altra sosta · ${esc(x.s.name)}</b><small>${esc(x.s.ramo)} · km ${esc(x.s.km)} · arrivo ${hm(e)}</small></div><div class="pr">${x.L.toFixed(1).replace('.',',')} L<small>${p3(x.s.gpl)} €/L</small></div></div>`)});
+   more.push(`<small>Arrivo con circa ${Math.round(P.end)} km GPL residui${P.br>1?` · benzina di supporto per circa ${Math.ceil(P.br)} km`:''}. La riserva protetta non viene conteggiata come carburante disponibile.</small>`);
+  }else more.push('<small>La prima sosta è raggiungibile in sicurezza, ma i dati attuali non consentono di simulare con affidabilità tutto il resto del viaggio. Aggiorna il piano dopo il rifornimento.</small>');
+  if(more.length)h+=`<details class="card plan-extra"><summary>Altre soste e costo totale stimato</summary><div class="plan-extra-content">${more.join('')}</div></details>`;
  }else{
-  const reason=rec.pricedN===0?'Non ci sono aree con un prezzo GPL inserito lungo questo tratto. Importa o completa la lista dei prezzi.':`Nessuna area con prezzo GPL è raggiungibile entro i ${safe} km prudenziali. Non aspettare di consumare la riserva: valuta un rifornimento prima di proseguire o aggiorna i prezzi delle aree vicine.`;
-  h+=`<div class="card wa"><b>Nessuna sosta GPL conveniente verificabile nella finestra sicura</b><small>${reason}${rec.closedN?` ${rec.closedN} aree sono state escluse perché potenzialmente chiuse all'arrivo.`:''}</small></div>`;
+  const reason=rec.pricedN===0?'Non ci sono aree con un prezzo GPL inserito lungo questo tratto. Importa o completa la lista.':`Nessuna area con prezzo GPL è raggiungibile entro i ${safe} km prudenziali. Non consumare la riserva: valuta un rifornimento prima di proseguire o aggiorna i prezzi delle aree vicine.`;
+  h+=`<div class="card wa"><b>Nessuna sosta GPL verificabile nella finestra sicura</b><small>${reason}${rec.closedN?` ${rec.closedN} aree escluse perché potenzialmente chiuse all’arrivo.`:''}</small></div>`;
  }
- $('#res').innerHTML=h;renderDrivePanel(rec,P,o);
+ $('#res').innerHTML=h;
  const firstStop=rec.best?(P&&!P.impossible?P.stops.find(x=>x.s.id===rec.best.s.id):null):null;
  const plannedLitres=rec.best?(firstStop?firstStop.L:rec.best.refill):null;
  S.trip.lastPlan={at:Date.now(),dir:t.dir,pos:t.pos,dashG:+t.g||0,dashB:+t.b||0,correctedG:ge,margin:t.m,safeKm:rec.safeKm,
@@ -794,9 +911,9 @@ function render(){
  $$('#dirs button').forEach(b=>b.classList.toggle('on',b.dataset.d===t.dir));
  $('#ip').innerHTML='<option value="0">Alla partenza</option>'+a.map(x=>`<option value="${x.d}"${Math.abs(x.d-t.pos)<.01?' selected':''}>Dopo ${esc(x.name)} (${Math.round(x.d)} km)</option>`).join('');
  $('#im').value=t.m;$('#ig').value=t.g;$('#ib').value=t.b;$('#io').value=t.startOdo??'';
- $('#list').innerHTML=a.map(x=>{const isClosed=stationEtaWindow(x,dep),stale=x.ts&&(Date.now()-x.ts)/DAY>7,issue=(x.importIssues||[]).length>0;const closureLabel=x.unavailable?' · <span class="er">chiusura segnalata · esclusa dal piano</span>':isClosed?' · <span class="er">chiusa / possibile chiusura all’arrivo</span>':'';return `<div class="r"><div><b>${esc(x.name)}</b><small>${esc(x.fuelStation||x.ramo)}${x.fuelStation?' · '+esc(x.ramo):''} km ${esc(x.km)} · ${Math.round(x.d)} km da partenza${closureLabel}${issue?' · <span class="wa">da verificare</span>':''}</small></div><div class="pr" data-id="${x.id}">${priceOK(x.gpl)?p3(x.gpl)+(x.gpl<=av?' <i class="chip">RIF.</i>':''):'<span class="wa">inserisci prezzo</span>'}<small class="${stale?'wa':''}">${esc(age(x))}</small></div></div>`}).join('');
+ $('#list').innerHTML=a.map(x=>{const isClosed=stationEtaWindow(x,dep),stale=x.ts&&(Date.now()-x.ts)/DAY>7,issue=(x.importIssues||[]).length>0;const closureLabel=x.unavailable?' · <span class="er">chiusura segnalata · esclusa dal piano</span>':isClosed?' · <span class="er">chiusa / possibile chiusura all’arrivo</span>':'';return `<div class="r"><div><b>${esc(x.name)}</b><small>${esc(x.ramo)} · km ${esc(x.km)} · ${Math.round(x.d)} km da partenza${closureLabel}${issue?' · <span class="wa">da verificare</span>':''}</small></div><div class="pr" data-id="${x.id}">${priceOK(x.gpl)?p3(x.gpl)+(x.gpl<=av?' <i class="chip">RIF.</i>':''):'<span class="wa">inserisci prezzo</span>'}<small class="${stale?'wa':''}">${esc(age(x))}</small></div></div>`}).join('');
  const flagged=S.st.filter(x=>x.importedAt&&(x.importIssues||[]).length);
- const flaggedHtml=flagged.map(x=>`<div class="issue-box"><b>${esc(x.name)} · ${x.dir==='GN'?'Genova → Napoli':'Napoli → Genova'}</b><small>${esc(x.fuelStation||x.ramo)}${x.fuelStation?' · '+esc(x.ramo):''}${hasNum(x.km)?' · km '+esc(x.km):''}${priceOK(x.gpl)?' · prezzo disponibile '+p3(x.gpl)+' €/L':' · <span class="er">prezzo GPL da inserire</span>'}</small><small>${(x.importIssues||[]).map(esc).join('<br>')}</small><button type="button" data-edit-station="${x.id}">${priceOK(x.gpl)?'Modifica / verifica area':'Inserisci prezzo GPL'}</button></div>`).join('');
+ const flaggedHtml=flagged.map(x=>`<div class="issue-box"><b>${esc(x.name)} · ${x.dir==='GN'?'Genova → Napoli':'Napoli → Genova'}</b><small>${esc(x.ramo)}${hasNum(x.km)?' · km '+esc(x.km):''}${priceOK(x.gpl)?' · GPL '+p3(x.gpl)+' €/L':' · <span class="er">prezzo GPL da inserire</span>'}</small><small>${(x.importIssues||[]).map(esc).join('<br>')}</small><button type="button" data-edit-station="${x.id}">${priceOK(x.gpl)?'Modifica prezzo GPL':'Inserisci prezzo GPL'}</button></div>`).join('');
  const pendingHtml=S.ign.map((x,i)=>`<div class="issue-box"><b>${esc(x.name)}</b><small>${esc(x.ramo||'autostrada da indicare')}${hasNum(x.km)?' · km '+esc(x.km):''} · ${priceOK(x.gpl)?p3(x.gpl)+' €/L':'prezzo mancante'} · ${esc(x.src||'fonte non indicata')}</small><small>${(x.issues||[]).map(esc).join('<br>')}</small><button type="button" data-i="${i}">Completa / posiziona</button></div>`).join('');
  $('#ign').innerHTML=flaggedHtml+pendingHtml||'<small>Nessuna anomalia importata. Dopo aver incollato le liste, le aree con dati mancanti o eventi compariranno qui.</small>';
  $('#rw').innerHTML='<option value="">Altro / casa</option>'+a.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
@@ -851,21 +968,21 @@ function completePending(i){
  if(!Number.isFinite(d)){setManualForm({...x,dir,ramo,km});alert('Completa il campo “Km da partenza” nel modulo per collocare correttamente l’area. Il prezzo può restare vuoto: l’area verrà salvata senza essere proposta come sosta finché non lo inserirai.');return}
  const old=S.st.find(t=>t.dir===dir&&(nk(t.name)===nk(x.name)||(ramo&&road(t.ramo)===ramo&&Number.isFinite(km)&&hasNum(t.km)&&Math.abs(t.km-km)<.6)));
  const src=x.src||'importazione';
- if(old){old.name=x.name;old.ramo=ramo||old.ramo;old.km=km??old.km;old.d=d;if(priceOK(x.gpl)){const status=applyImportedPrice(old,x.gpl,src,Date.now(),false);if(status==='protected')old.importIssues=[...(old.importIssues||[]),'Prezzo importato non applicato: il tuo prezzo personale ha priorità.']}if(src==='Autostrade.it'){old.ev=x.ev||[];old.eventNotes=x.eventNotes||[];old.serviceNotes=x.serviceNotes||[];old.unavailable=!!x.unavailable;if(x.fuelStation)old.fuelStation=x.fuelStation;}old.importedAt=Date.now();old.importSource=src;old.importIssues=[...new Set([...(old.importIssues||[]),...(x.issues||[])])];}
- else S.st.push({id:Date.now()+i,dir,name:x.name,ramo,km,d,gpl:priceOK(x.gpl)?x.gpl:null,ts:priceOK(x.gpl)?Date.now():0,src,priceOwner:'imported',fuelStation:x.fuelStation||'',ev:x.ev||[],eventNotes:x.eventNotes||[],serviceNotes:x.serviceNotes||[],unavailable:!!x.unavailable,importedAt:Date.now(),importSource:src,importIssues:[...(x.issues||[]),...(!priceOK(x.gpl)?['Prezzo GPL da inserire manualmente.']:[])]});
+ if(old){old.name=x.name;old.ramo=ramo||old.ramo;old.km=km??old.km;old.d=d;if(priceOK(x.gpl)){const status=applyImportedPrice(old,x.gpl,src,Date.now(),false);if(status==='protected')old.importIssues=[...(old.importIssues||[]),'Prezzo importato non applicato: il tuo prezzo personale ha priorità.']}if(src==='Autostrade.it'){old.ev=x.ev||[];old.eventNotes=x.eventNotes||[];delete old.serviceNotes;delete old.fuelStation;old.unavailable=!!x.unavailable;delete old.closureNeedsCheck;}old.importedAt=Date.now();old.importSource=src;old.importIssues=[...new Set([...(old.importIssues||[]).filter(v=>!/prezzo GPL non presente|prezzo GPL da inserire manualmente|chiusura diurna programmata|chiusura area segnalata/i.test(v)),...(x.issues||[])])];}
+ else S.st.push({id:Date.now()+i,dir,name:x.name,ramo,km,d,gpl:priceOK(x.gpl)?x.gpl:null,ts:priceOK(x.gpl)?Date.now():0,src,priceOwner:'imported',ev:x.ev||[],eventNotes:x.eventNotes||[],unavailable:!!x.unavailable,importedAt:Date.now(),importSource:src,importIssues:[...(x.issues||[]),...(!priceOK(x.gpl)?['Prezzo GPL da inserire manualmente.']:[])]});
  S.ign.splice(i,1);save();invalidatePlan();render();
 }
 function init(){
  $('#idt').value=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16);
  $$('nav button').forEach(b=>b.onclick=()=>{tab(b.dataset.t);render()});
- $$('#dirs button').forEach(b=>b.onclick=()=>{S.trip.dir=b.dataset.d;S.trip.pos=0;S.trip.lastPlan=null;S.trip.initialEstimate=null;S.trip.startOdo=null;save();$('#res').innerHTML='';$('#drive').innerHTML='';render()});
+ $$('#dirs button').forEach(b=>b.onclick=()=>{S.trip.dir=b.dataset.d;S.trip.pos=0;S.trip.lastPlan=null;S.trip.initialEstimate=null;S.trip.startOdo=null;save();$('#res').innerHTML='';render()});
  $('#go').onclick=calc;$('#idt').onchange=()=>{invalidatePlan();render()};['ig','ib','ip','im'].forEach(id=>$('#'+id).onchange=invalidatePlan);
  $('#list').onclick=e=>{const el=e.target.closest('.pr');if(!el)return;const x=S.st.find(s=>s.id==el.dataset.id);if(!x)return;const v=prompt('Prezzo GPL €/L per '+x.name,x.gpl||'');if(v===null)return;const n=num(v);if(priceOK(n)){x.gpl=n;x.ts=Date.now();x.src='inserito da te';x.priceOwner='user';x.importMissingGpl=false;x.importIssues=(x.importIssues||[]).filter(v=>!/prezzo GPL non presente|prezzo GPL presente ma non riconosciuto|mantenuto il tuo prezzo personale/i.test(v));save();invalidatePlan();render()}else alert('Prezzo non valido. Usa un valore tra 0,300 e 3,000 €/L.')};
  $$('#importDirs button').forEach(b=>b.onclick=()=>{IMPORT_DIR=b.dataset.importDir;$$('#importDirs button').forEach(x=>x.classList.toggle('on',x===b));$('#importDirLabel').textContent=IMPORT_DIR==='GN'?'Genova → Napoli':'Napoli → Genova'});
  $('#imp').onclick=()=>{
   const raw=$('#paste').value,r=parse(raw),now=Date.now(),hasAutostrade=/Autostrada\s*:/i.test(raw),source=hasAutostrade?'Autostrade.it':'Prezzi Benzina';
   if(!r.length){$('#impr').innerHTML='<div class="issue-box"><b class="er">Nessuna area riconosciuta</b><small>Controlla di aver copiato la lista completa, compresi i blocchi con “Autostrada:” o le righe con nome area, direzione e prezzo GPL.</small></div>';return}
-  let updated=0,pending=0,matched=0,created=0,protectedPrices=0,missing=0,events=0,mismatches=0;const force=!!$('#forceImport').checked;
+  let updated=0,pending=0,matched=0,created=0,protectedPrices=0,missing=0,events=0,mismatches=0;const force=false;
   r.forEach(x=>{
    const result=importAreaRecord(x,IMPORT_DIR,source,now,force);
    if(result.status==='pending'){pending++;return}
@@ -876,9 +993,9 @@ function init(){
    const st=result.station;
    if(priceOK(x.gpl)&&st){if(st.priceOwner==='user'&&st.lastImported?.ts===now)protectedPrices++;else if(st.ts===now&&st.src===source)updated++;}
   });
-  $('#forceImport').checked=false;save();invalidatePlan();
+  save();invalidatePlan();
   const route=IMPORT_DIR==='GN'?'Genova → Napoli':'Napoli → Genova';
-  $('#impr').innerHTML=`<div class="hint"><b>Importazione ${esc(source)} completata · ${esc(route)}</b><br>${r.length} aree lette · ${created} nuove aree aggiunte · ${matched} aree associate · ${updated} prezzi importati · ${protectedPrices} prezzi personali protetti.<br><b class="wa">${missing} aree senza prezzo GPL leggibile</b> · ${events} aree con eventi/limitazioni · ${mismatches} direzioni diverse da quella selezionata · ${pending} da posizionare manualmente.<br><small>Le aree con prezzo mancante sono registrate senza prezzo utilizzabile dal pianificatore. Le chiusure datate vengono considerate negli orari di arrivo; le altre note restano visibili per controllo.</small></div>`;
+  $('#impr').innerHTML=`<div class="hint"><b>Importazione completata · ${esc(route)}</b><br>${r.length} aree lette · ${created} nuove · ${matched} associate · ${updated} prezzi GPL aggiornati · ${protectedPrices} prezzi personali conservati.<br><b class="wa">${missing} aree senza prezzo GPL leggibile</b> · ${events} chiusure diurne registrate · ${pending} aree da posizionare.<br><small>Importati soltanto nome/posizione necessari al percorso, prezzo GPL e chiusure di area che interessano la fascia 07:00–22:00. Tutti gli altri carburanti, i marchi e le note sui servizi sono ignorati.</small></div>`;
   render();
  };
  $('#ign').onclick=e=>{const edit=e.target.closest('button[data-edit-station]');if(edit){const x=S.st.find(z=>String(z.id)===edit.dataset.editStation);if(x)setManualForm({...x,dir:x.dir,src:'manuale'});return}const b=e.target.closest('button[data-i]');if(!b)return;completePending(+b.dataset.i)};
@@ -886,7 +1003,7 @@ function init(){
  $('#sets').onchange=e=>{const k=e.target.dataset.k;if(k){const n=num(e.target.value),lim=LIMITS[k];if(Number.isFinite(n)&&n>=lim[0]&&n<=lim[1]){S.set[k]=n;if(k==='cons'||k==='consB'||k==='c')S.learn.manualOverride[k]=true;save();invalidatePlan();render()}else{alert(`Valore non valido: per ${LAB[k]} usa un numero tra ${lim[0]} e ${lim[1]}.`);render()}}};
  $('#rw').onchange=updateRegPrice;$('#rl').oninput=updateRegPrice;$('#rtot').oninput=updateRegPrice;$('#rf').onchange=updateRegPrice;
  $('#applyLearned').onclick=()=>{['GPL','Benzina'].forEach(f=>{const key=f==='GPL'?'cons':'consB',v=learnedValue(f);if((S.learn.samples[f]||[]).length>=2&&v){S.set[key]=+v.toFixed(2);S.learn.manualOverride[key]=false}});const dashV=median((S.learn.dashboardSamples||[]).slice(-7).map(x=>x.ratio));if((S.learn.dashboardSamples||[]).length>=3&&dashV){S.set.c=+dashV.toFixed(2);S.learn.manualOverride.c=false}save();invalidatePlan();render();alert('Parametri appresi dai tuoi dati applicati al profilo Sandero.')};
- $('#drive').onclick=e=>{const b=e.target.closest('[data-record-stop]');if(!b)return;const id=b.dataset.recordStop;tab('reg');render();$('#rw').value=id;$('#rf').value='GPL';$('#rt').value='v';const area=S.st.find(x=>String(x.id)===String(id));const opts=area?{dir:S.trip.dir,pos:S.trip.pos,g:(+S.trip.g||0)/Math.max(.1,S.set.c),b:S.trip.b,m:S.trip.m,dep:depT()}:null;const recommendation=opts?recommendNextStop(opts):null;const pick=recommendation?.candidates.find(x=>String(x.s.id)===String(id));const routePlan=pick?plan({...opts,firstStopId:id}):null;const planned=routePlan&&!routePlan.impossible?routePlan.stops.find(x=>String(x.s.id)===String(id)):null;if(pick)$('#rl').value=(planned?planned.L:pick.refill).toFixed(1);$('#rtot').value='';$('#rg').value='';$('#rb').value='';$('#rga').value='';$('#rba').value='';$('#rodo').value='';$('#rkmFuel').value='';$('#rfull').checked=false;updateRegPrice();tab('reg')};
+ $('#res').onclick=e=>{const b=e.target.closest('[data-record-stop]');if(!b)return;const id=b.dataset.recordStop;tab('reg');render();$('#rw').value=id;$('#rf').value='GPL';$('#rt').value='v';const area=S.st.find(x=>String(x.id)===String(id));const opts=area?{dir:S.trip.dir,pos:S.trip.pos,g:(+S.trip.g||0)/Math.max(.1,S.set.c),b:S.trip.b,m:S.trip.m,dep:depT()}:null;const recommendation=opts?recommendNextStop(opts):null;const pick=recommendation?.candidates.find(x=>String(x.s.id)===String(id));const routePlan=pick?plan({...opts,firstStopId:id}):null;const planned=routePlan&&!routePlan.impossible?routePlan.stops.find(x=>String(x.s.id)===String(id)):null;if(pick)$('#rl').value=(planned?planned.L:pick.refill).toFixed(1);$('#rtot').value='';$('#rg').value='';$('#rb').value='';$('#rga').value='';$('#rba').value='';$('#rodo').value='';$('#rkmFuel').value='';$('#rfull').checked=false;updateRegPrice();tab('reg')};
  $('#rs').onclick=()=>{const L=num($('#rl').value),total=num($('#rtot').value),p=total/L,f=$('#rf').value,x=S.st.find(s=>String(s.id)===$('#rw').value),inTrip=$('#rt').value==='v';if(!(L>0&&total>0&&priceOK(p))){alert('Inserisci i litri erogati e il totale pagato. Il prezzo effettivo al litro deve risultare tra 0,300 e 3,000 €/L.');return}
   const t=S.trip,oldPos=t.pos,odo=optNum($('#rodo').value),isFull=$('#rfull').checked,arrivalG=optNum($('#rga').value),arrivalB=optNum($('#rba').value),quote=x&&priceOK(x.gpl)?+x.gpl:null;
   const actualPos=inTrip&&x?Math.max(oldPos,+x.d||oldPos):oldPos;

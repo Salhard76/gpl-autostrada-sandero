@@ -1,65 +1,129 @@
-<!doctype html><html lang="it"><head><meta charset="utf-8">
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b6b43"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
-<meta name="description" content="Pianificatore rifornimenti GPL per Dacia Sandero Stepway Eco-G 120. Importa prezzi da Autostrade.it e Prezzi Benzina."><title>GPL Autostrada · Sandero Eco-G 120</title>
+<meta name="theme-color" content="#075c3c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="Pianificatore GPL per Dacia Sandero Stepway Eco-G 120.">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png">
+<title>GPL Autostrada · Sandero</title>
 <style>
-:root{--bg:#eef1ee;--cd:#fff;--tx:#18201c;--mu:#5d6b64;--sg:#0b6b43;--ln:#dde4df;--ok:#0b6b43;--wa:#b45309;--er:#b91c1c}
-@media(prefers-color-scheme:dark){:root{--bg:#111514;--cd:#1a201e;--tx:#e9f0ec;--mu:#93a29b;--ln:#2a3330;--ok:#4ade80;--wa:#fbbf24;--er:#f87171}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
-header{background:var(--sg);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px}header b{font-size:19px}header small{display:block;opacity:.85}
-main{max-width:720px;margin:0 auto;padding:0 12px}.card{background:var(--cd);border:1px solid var(--ln);border-radius:14px;padding:14px;margin:12px 0}
-h3{margin:0 0 8px;font-size:15px}label{display:block;font-size:12px;color:var(--mu)}input,select,textarea{width:100%;padding:10px;margin-top:3px;border:1px solid var(--ln);border-radius:9px;background:var(--bg);color:var(--tx);font:inherit}
-textarea{min-height:110px}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{font:inherit;border:1px solid var(--ln);background:var(--cd);color:var(--tx);border-radius:9px;padding:10px 12px}
-.pri{background:var(--sg);color:#fff;border-color:var(--sg);width:100%;margin-top:12px;font-weight:600}.seg{display:flex;gap:6px;margin-bottom:10px}.seg button{flex:1}.seg .on{background:var(--sg);color:#fff;border-color:var(--sg)}
-.sign{background:var(--sg);color:#fff;border-radius:14px;padding:14px;margin:12px 0;outline:2px solid #fff;outline-offset:-7px}.sign .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}.sign small{opacity:.85}
-.st{border-top:1px solid rgba(255,255,255,.3);padding:8px 0;margin-top:8px}.r{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--ln)}.r:first-child{border-top:0}
-small{color:var(--mu);display:block;font-size:12px}.sign small{color:#fff}.pr{text-align:right;font-variant-numeric:tabular-nums;cursor:pointer}.chip{font-style:normal;font-size:11px;background:var(--ok);color:#fff;border-radius:6px;padding:1px 5px}
-.wa{color:var(--wa)}.er{color:var(--er)}.sign .wa,.sign .er{color:#fde68a}nav{position:fixed;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--cd);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;border-radius:0;background:none;padding:14px 4px;color:var(--mu)}nav .on{color:var(--ok);font-weight:700}[hidden]{display:none!important}table{width:100%;border-collapse:collapse}td{padding:6px 0;border-top:1px solid var(--ln)}td:last-child{text-align:right}
-.hint{margin-top:10px;padding:8px 10px;background:var(--bg);border-radius:8px}.danger{color:var(--er)}.good{color:var(--ok)}.issue-box{border-left:4px solid var(--wa);padding:9px 10px;background:var(--bg);border-radius:8px;margin:8px 0}.issue-box b{display:block}.issue-box small{margin-top:3px}.route-import{margin:10px 0}.route-import button{min-height:44px}.route-import .on{background:var(--sg);color:#fff;border-color:var(--sg)}
-
-.drive-card{border:2px solid var(--sg);padding:16px}.drive-name{font-size:23px;font-weight:750;line-height:1.15;margin:7px 0}.drive-meta{font-size:13px;color:var(--mu)}.drive-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.drive-stats>div{background:var(--bg);border-radius:10px;padding:9px 7px}.drive-stats b{font-size:17px;display:block;font-variant-numeric:tabular-nums}.drive-stats small{font-size:11px}.map-link{display:block;text-align:center;background:var(--sg);color:white;text-decoration:none;padding:13px 10px;border-radius:10px;font-weight:700;margin:10px 0}.drive-warning{margin-top:8px;line-height:1.4}.car-profile{border-left:4px solid var(--sg);padding:8px 10px;background:var(--bg);border-radius:8px;margin:10px 0}
-#learnInsights{margin-top:10px;line-height:1.45}#learnInsights .r{align-items:flex-start}#learnInsights .pr{min-width:76px}
-@media(max-width:420px){.drive-stats{grid-template-columns:1fr 1fr}.drive-stats>div:last-child{grid-column:1/3}}
-</style></head><body>
-<header><b>GPL Autostrada</b><small>Dacia Sandero Stepway Extreme MY25 Eco-G 120 · Genova ⇄ Napoli · v2.7.1</small></header><main>
+:root{color-scheme:light dark;--bg:#edf1ee;--card:#fff;--text:#17221c;--muted:#607067;--line:#dce5df;--green:#087347;--green2:#075c3c;--warn:#a65a00;--error:#b42318;--soft:#f2f6f3;--shadow:0 2px 10px rgba(0,0,0,.045)}
+@media(prefers-color-scheme:dark){:root{--bg:#101714;--card:#1a2420;--text:#edf5ef;--muted:#a0b0a7;--line:#33433a;--green:#42c98b;--green2:#075c3c;--warn:#f0b35d;--error:#ff8177;--soft:#202c26;--shadow:none}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.42 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+header{background:var(--green2);color:white;padding:calc(9px + env(safe-area-inset-top)) 14px 10px}header .head{max-width:760px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:18px;letter-spacing:.1px}header small{display:block;color:#e3f2e9;font-size:11px}
+main{max-width:760px;margin:0 auto;padding:0 9px}.tab{padding-bottom:8px}.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px;margin:9px 0;box-shadow:var(--shadow)}h3{font-size:15px;margin:0 0 7px}p{margin:6px 0}label{display:block;min-width:0;font-size:12px;color:var(--muted)}input,select,textarea{width:100%;min-width:0;min-height:42px;padding:9px 10px;margin-top:3px;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--text);font:inherit;font-size:16px}textarea{min-height:118px;resize:vertical;font-size:14px;line-height:1.35}.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.full{grid-column:1/-1}
+button{font:inherit;font-size:14px;min-height:42px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:9px 12px;cursor:pointer}.pri{display:block;width:100%;min-height:48px;margin-top:10px;background:var(--green);border-color:var(--green);color:white;font-weight:700}.seg{display:flex;gap:6px;margin-bottom:9px}.seg button{flex:1;min-width:0;min-height:43px;padding:8px 5px;font-size:13px}.seg .on,.route-import .on{background:var(--green);color:#fff;border-color:var(--green)}
+.hint{margin-top:8px;padding:8px 10px;background:var(--soft);border-radius:9px}.danger,.er{color:var(--error)}.good{color:var(--green)}.wa{color:var(--warn)}small{display:block;color:var(--muted);font-size:11px;line-height:1.4}.issue-box{border-left:3px solid var(--warn);padding:8px 9px;background:var(--soft);border-radius:8px;margin:7px 0}.issue-box b{display:block;font-size:13px}.issue-box button{margin-top:7px;min-height:38px}.r{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.r:first-child{border-top:0}.pr{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}.chip{font-style:normal;font-size:10px;background:var(--green);color:#fff;border-radius:5px;padding:2px 5px}
+nav{position:fixed;z-index:10;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -3px 12px rgba(0,0,0,.05)}nav button{border:0;border-radius:0;background:transparent;color:var(--muted);min-height:54px;padding:7px 3px;font-size:12px}nav button.on{color:var(--green);font-weight:750;border-top:3px solid var(--green)}[hidden]{display:none!important}
+.sign{background:var(--green);color:#fff;border-radius:12px;padding:12px;margin:9px 0;outline:1px solid var(--green)}.sign .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}.sign small{color:#e4f6eb}.st{border-top:1px solid rgba(255,255,255,.25);padding:8px 0;margin-top:7px}.drive-card{border:2px solid var(--green);padding:13px}.drive-name{font-size:21px;font-weight:800;line-height:1.15;margin:6px 0}.drive-meta{font-size:12px;color:var(--muted)}.drive-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.drive-stats>div{background:var(--soft);border-radius:9px;padding:8px 6px;min-width:0}.drive-stats b{font-size:16px;display:block;font-variant-numeric:tabular-nums}.drive-stats small{font-size:10px}.map-link{display:block;text-align:center;background:var(--green);color:white;text-decoration:none;padding:12px 9px;border-radius:10px;font-weight:750;margin:8px 0}.drive-warning{margin-top:7px}.car-profile{border-left:4px solid var(--green);padding:8px 10px;background:var(--soft);border-radius:8px;margin:8px 0}.car-profile b{font-size:14px}.car-profile small{margin-top:2px}#learnInsights{margin-top:8px;line-height:1.45}#learnInsights .r{align-items:flex-start}#learnInsights .pr{min-width:65px}
+details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}details.card{border:1px solid var(--line);padding:11px 12px}details>summary{cursor:pointer;list-style:none;font-size:13px;font-weight:700;color:var(--green);padding:2px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}details>summary::-webkit-details-marker{display:none}details>summary:after{content:"＋";font-size:17px;font-weight:500}details[open]>summary:after{content:"−"}.summary-note{font-size:11px;color:var(--muted);font-weight:400}.route-import{margin:8px 0}
+#ig{font-size:23px;font-weight:750;min-height:50px}#go{margin-top:11px}.tabs-caption{margin:0 2px 6px;color:var(--muted);font-size:11px}.cloud-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}.cloud-actions button{margin:0;min-width:0}.cloud-actions .pri{min-height:44px}.cloud-actions button:only-child{grid-column:1/-1}
+@media(min-width:650px){main{padding:0 16px}.card{padding:16px;margin:12px 0}.wide-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.drive-name{font-size:24px}}
+.plan-extra{margin-top:7px}.plan-extra-content{padding-top:5px}.route-cost{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 0;padding:9px 10px;background:var(--soft);border-radius:9px}.route-cost b{font-size:19px;font-variant-numeric:tabular-nums}.plan-extra summary{min-height:34px}
+@media(max-width:430px){body{font-size:14px;line-height:1.35;padding-bottom:calc(61px + env(safe-area-inset-bottom))}main{padding:0 7px}header{padding-top:calc(7px + env(safe-area-inset-top));padding-bottom:7px;padding-left:10px;padding-right:10px}header b{font-size:15px}.card{padding:9px;margin:6px 0;border-radius:11px}.seg{gap:5px;margin-bottom:7px}.seg button{font-size:12px;min-height:40px;padding:7px 3px}input,select{min-height:40px;padding:8px 9px}.pri{min-height:45px;margin-top:8px}#ig{font-size:22px;min-height:46px}.drive-card{padding:10px;border-width:1px}.drive-name{font-size:18px;margin:4px 0}.drive-meta{font-size:11px}.drive-stats{gap:5px;margin:7px 0}.drive-stats>div{padding:6px 5px}.drive-stats b{font-size:15px}.drive-stats small{font-size:9px}.sign{padding:9px 10px;margin:6px 0}.sign .big{font-size:26px}.st{padding:6px 0;margin-top:5px}.map-link{padding:10px 8px;margin:7px 0;font-size:13px}.drive-card .pri{margin-top:6px}nav button{min-height:50px;font-size:11px}.plan-extra{padding:8px 10px!important}.plan-extra summary{min-height:32px}textarea{min-height:105px;font-size:14px}}
+@media(max-height:760px) and (max-width:430px){header{padding-bottom:5px}.sign .big{font-size:23px}.drive-stats{margin:5px 0}.map-link{padding:8px}.drive-card small{line-height:1.3}}
+@media(max-width:360px){.drive-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.drive-stats>div:last-child{grid-column:1/-1}}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="head"><div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div><small>v2.9.0</small></div></header>
+<main>
 <section id="t-piano" class="tab">
- <div class="card"><div class="seg" id="dirs"><button data-d="GN">Genova → Napoli</button><button data-d="NG">Napoli → Genova</button></div>
-  <div class="g"><label>GPL residuo indicato dal cruscotto (km)<input id="ig" type="number" inputmode="numeric" placeholder="Es. 390"></label><label>Benzina residua indicata dal cruscotto (km)<input id="ib" type="number" inputmode="numeric" placeholder="Es. 250"></label>
-  <label>Posizione<select id="ip"></select></label><label>Margine<select id="im"><option value=".2">Autostrada · prudente +20%</option><option value=".1">Normale +10%</option><option value=".3">Traffico / carico +30%</option></select></label>
-  <label style="grid-column:1/3">Partenza<input id="idt" type="datetime-local"></label><label style="grid-column:1/3">Contachilometri iniziale (facoltativo)<input id="io" type="number" step="0.1" inputmode="decimal" placeholder="Es. 24.580,5"></label></div><small class="hint">Inserisci i km residui reali visualizzati dall’auto. L’app applica il margine di consumo e la riserva protetta, poi cerca il prezzo GPL migliore tra le aree raggiungibili senza intaccare la riserva.</small>
-  <button class="pri" id="go">Calcola la sosta migliore</button></div>
- <div id="res"></div><div id="drive"></div><div class="card"><h3>Aree lungo il percorso</h3><div id="list"></div></div></section>
+ <div class="card">
+  <div class="seg" id="dirs"><button data-d="GN">Genova → Napoli</button><button data-d="NG">Napoli → Genova</button></div>
+  <label>Autonomia GPL sul cruscotto (km)<input id="ig" type="number" inputmode="numeric" placeholder="Es. 390"></label>
+  <label style="margin-top:8px">Dove ti trovi<select id="ip"></select></label>
+  <button class="pri" id="go">Trova la sosta GPL più conveniente</button>
+  <details><summary>Altri parametri <span class="summary-note">benzina · margine · partenza</span></summary>
+   <div class="g" style="margin-top:8px">
+    <label>Autonomia benzina (km)<input id="ib" type="number" inputmode="numeric" placeholder="Opzionale"></label>
+    <label>Margine di sicurezza<select id="im"><option value=".2">Prudente +20%</option><option value=".1">+10%</option><option value=".3">Traffico/carico +30%</option></select></label>
+    <label class="full">Orario di partenza<input id="idt" type="datetime-local"></label>
+    <label class="full">Contachilometri iniziale (opzionale)<input id="io" type="number" step="0.1" inputmode="decimal" placeholder="Es. 24.580,5"></label>
+   </div>
+  </details>
+ </div>
+ <div id="res"></div>
+ <details class="card"><summary>Aree e prezzi lungo il percorso</summary><div id="list"></div></details>
+</section>
 <section id="t-prezzi" class="tab" hidden>
- <div class="card"><h3>Importa le aree e i prezzi</h3><small>Incolla una lista Autostrade.it per volta. Prima seleziona la direzione che stai importando: le schede con una direzione esplicita diversa vengono riconosciute e segnalate, non assegnate alla corsia sbagliata. Puoi poi ripetere l'operazione per l'altra direzione e integrare da Prezzi Benzina.</small>
+ <div class="card">
+  <h3>Aggiorna prezzi GPL</h3>
+  <small>Incolla la lista copiata da Autostrade. Importo solo prezzo GPL, nome e posizione dell’area e chiusure di area che toccano la fascia 07:00–22:00. Tutti gli altri carburanti e i servizi vengono ignorati.</small>
   <div class="seg route-import" id="importDirs"><button type="button" data-import-dir="GN" class="on">Genova → Napoli</button><button type="button" data-import-dir="NG">Napoli → Genova</button></div>
-  <small>Direzione selezionata per questa lista: <b id="importDirLabel">Genova → Napoli</b></small>
-  <textarea id="paste" placeholder="Incolla qui l'intero elenco copiato da Autostrade.it…"></textarea><label class="hint"><input id="forceImport" type="checkbox" style="width:auto;margin-right:6px"> Consenti a questa importazione di sovrascrivere anche i prezzi che ho confermato personalmente</label><button class="pri" id="imp">Analizza e importa questa direzione</button><div id="impr" aria-live="polite"></div>
-  <small class="hint">Il sistema legge nome, autostrada, direzione, km, prezzo GPL ed eventi. Se il GPL manca, il prezzo non viene inventato: l'area viene evidenziata per l'inserimento manuale. Un prezzo inserito o confermato da te resta prioritario.</small></div>
- <div class="card"><h3>Aggiungi un'area mancante</h3><small>Per le aree che trovi su Prezzi Benzina ma non nell'elenco Autostrade. Inserisci il km autostradale e, se lo conosci, il km progressivo da inizio viaggio. Se lasci quest'ultimo vuoto, l'app prova a stimarlo usando l'area più vicina sullo stesso ramo.</small>
-  <div class="g"><label>Nome area<input id="an" placeholder="Es. Area di servizio…"></label><label>Autostrada<input id="ar" placeholder="A1, A11, A12…"></label>
+  <small>Direzione selezionata: <b id="importDirLabel">Genova → Napoli</b></small>
+  <textarea id="paste" placeholder="Incolla qui l’elenco completo di Autostrade.it…"></textarea>
+  <button class="pri" id="imp">Analizza e importa</button><div id="impr" aria-live="polite"></div>
+ </div>
+ <details class="card"><summary>Aggiungi area / prezzo manualmente</summary>
+  <small>Usa questa sezione soltanto per un’area mancante o un prezzo GPL da completare.</small>
+  <div class="g" style="margin-top:8px">
+   <label>Nome area<input id="an" placeholder="Es. Area di servizio…"></label><label>Autostrada<input id="ar" placeholder="A1, A11, A12…"></label>
    <label>Direzione<select id="ad"><option value="GN">Genova → Napoli</option><option value="NG">Napoli → Genova</option></select></label><label>Km autostradale<input id="ak" type="number" step="0.1" inputmode="decimal" placeholder="Es. 535,6"></label>
-   <label>Km da partenza (opz.)<input id="ap" type="number" step="0.1" inputmode="decimal" placeholder="Progressiva viaggio"></label><label>Prezzo GPL €/L<input id="ag" type="number" step="0.001" inputmode="decimal" placeholder="Es. 0,899"></label>
-   <label style="grid-column:1/3">Fonte del prezzo<select id="asrc"><option value="Prezzi Benzina">Prezzi Benzina</option><option value="Autostrade.it">Autostrade.it</option><option value="manuale">Inserimento manuale</option></select></label></div>
-  <button class="pri" id="addarea">Salva area e prezzo</button><div id="addr"></div></div>
- <div class="card"><h3>Aree problematiche / da completare manualmente</h3><small>Qui trovi aree con prezzo GPL assente o non leggibile, eventi e chiusure, direzione da controllare o posizione non calcolabile. Le aree con chiusura programmata vengono escluse dal piano quando l’orario di arrivo coincide con l’evento.</small><div id="ign"></div></div>
- <small style="padding:0 4px">Nel Piano puoi anche toccare il prezzo di un'area già presente per aggiornarlo manualmente. Le distanze in linea d'aria di Prezzi Benzina non vengono usate come km di percorso.</small></section>
+   <label class="full">Km da partenza (se noto)<input id="ap" type="number" step="0.1" inputmode="decimal" placeholder="Progressiva viaggio"></label><label class="full">Prezzo GPL €/L<input id="ag" type="number" step="0.001" inputmode="decimal" placeholder="Es. 0,899"></label>
+   <label class="full">Fonte del prezzo<select id="asrc"><option value="Prezzi Benzina">Prezzi Benzina</option><option value="Autostrade.it">Autostrade.it</option><option value="manuale">Inserimento manuale</option></select></label>
+  </div><button class="pri" id="addarea">Salva area e prezzo</button><div id="addr"></div>
+ </details>
+ <details class="card"><summary>Aree da verificare <span class="summary-note">prezzo GPL o chiusure</span></summary><div id="ign"></div></details>
+</section>
 <section id="t-reg" class="tab" hidden>
- <div class="card"><h3>Conferma il rifornimento</h3><small>Puoi aprire questa scheda direttamente dalla sosta consigliata. Inserisci i litri effettivi e il totale pagato: l’app ricava il prezzo reale al litro e aggiorna la posizione e le autonomie stimate.</small><div class="g"><label>Carburante<select id="rf"><option>GPL</option><option>Benzina</option></select></label><label>Litri erogati<input id="rl" type="number" step="0.01" inputmode="decimal" placeholder="Es. 38,50"></label>
-  <label>Totale pagato (€)<input id="rtot" type="number" step="0.01" inputmode="decimal" placeholder="Es. 34,62"></label><label>Prezzo effettivo €/L<input id="rp" type="number" step="0.001" inputmode="decimal" readonly></label><label>Contachilometri (opz.)<input id="rodo" type="number" step="0.1" inputmode="decimal" placeholder="Es. 12850,5"></label><label>Km percorsi con questo carburante dall’ultimo pieno (opz.)<input id="rkmFuel" type="number" step="0.1" inputmode="decimal" placeholder="Solo km a GPL o solo a benzina"></label><label style="display:flex;align-items:center;gap:7px;padding-top:18px"><input id="rfull" type="checkbox" style="width:auto;margin:0"> Pieno fino allo scatto automatico</label><label style="grid-column:1/3">Dove hai rifornito<select id="rw"></select></label>
-  <label>Quando<select id="rt"><option value="v">In viaggio</option><option value="p">Prima della partenza</option></select></label>
-  <label>GPL all’arrivo, prima del pieno (km, opz.)<input id="rga" type="number" inputmode="numeric" placeholder="Es. 115"></label><label>Benzina all’arrivo, prima del pieno (km, opz.)<input id="rba" type="number" inputmode="numeric" placeholder="Es. 180"></label>
-  <label>GPL dopo il pieno (km da cruscotto, opz.)<input id="rg" type="number" inputmode="numeric" placeholder="Lettura reale"></label><label>Benzina dopo il pieno (km da cruscotto, opz.)<input id="rb" type="number" inputmode="numeric" placeholder="Lettura reale"></label></div><small id="pricehint" class="hint">Il prezzo al litro verrà calcolato dal totale pagato e dai litri.</small>
-  <small class="hint">Per imparare i tuoi consumi reali, spunta “Pieno” e inserisci il contachilometri. L’app confronta la sosta prevista con quella reale, i km, l’autonomia residua, i litri e il prezzo pagato. Per il consumo reale somma anche tutti i rabbocchi parziali tra due pieni completi. Se nel frattempo hai usato entrambi i carburanti, inserisci i km percorsi con il carburante selezionato: altrimenti l’app assume che l’intervallo al contachilometri sia stato percorso prevalentemente con quel carburante.</small><button class="pri" id="rs">Salva rifornimento e aggiorna viaggio</button><div id="learnHint" aria-live="polite"></div></div>
- <div class="card"><h3>Viaggio in corso</h3><div id="sum"></div><div id="log"></div><label>Contachilometri a fine viaggio (facoltativo)<input id="endOdo" type="number" step="0.1" inputmode="decimal" placeholder="Es. 25.281,4"></label><div class="g"><label>GPL residuo all’arrivo (km da cruscotto, facoltativo)<input id="endG" type="number" inputmode="numeric" placeholder="Es. 120"></label><label>Benzina residua all’arrivo (km, facoltativo)<input id="endB" type="number" inputmode="numeric" placeholder="Es. 250"></label></div><div class="g"><label>Tempo totale trascorso, soste comprese (facoltativo · HH:MM)<input id="endElapsed" type="text" inputmode="numeric" maxlength="6" placeholder="Es. 07:35" pattern="[0-9]{1,3}:[0-5][0-9]"></label><label>Tempo effettivo di guida (opzionale, HH:MM)<input id="endDriving" type="text" inputmode="numeric" maxlength="6" placeholder="Es. 06:20" pattern="[0-9]{1,3}:[0-5][0-9]"></label></div><small>Il tempo totale è facoltativo: se lo inserisci, va dalla partenza all’arrivo e comprende soste, rifornimenti, traffico e pause. Inserendo anche il tempo di guida, l’app calcola sia la media complessiva sia quella durante la marcia. Formato ore:minuti, per esempio 07:35. Le medie sono km/h, non velocità istantanea.</small><small>Le autonomie finali, insieme a quelle iniziali e ai litri riforniti, permettono di ricostruire il consumo del viaggio: è una stima basata sul cruscotto, non una misurazione diretta.</small><div class="g" style="margin-top:10px"><button id="csv">Esporta CSV confronto</button><button id="end">Chiudi viaggio</button></div></div>
- <div class="card"><h3>Preventivo a spanne</h3><div id="prev"></div></div></section>
+ <div class="card">
+  <h3>Registra un rifornimento</h3>
+  <div class="g">
+   <label>Carburante<select id="rf"><option>GPL</option><option>Benzina</option></select></label>
+   <label>Area<select id="rw"></select></label>
+   <label>Litri<input id="rl" type="number" step="0.01" inputmode="decimal" placeholder="Es. 38,50"></label>
+   <label>Totale pagato (€)<input id="rtot" type="number" step="0.01" inputmode="decimal" placeholder="Es. 34,62"></label>
+   <label>Prezzo effettivo €/L<input id="rp" type="number" step="0.001" inputmode="decimal" readonly></label>
+   <label>Quando<select id="rt"><option value="v">In viaggio</option><option value="p">Prima della partenza</option></select></label>
+  </div>
+  <small id="pricehint" class="hint">Il prezzo effettivo viene calcolato dal totale pagato diviso i litri.</small>
+  <details><summary>Dati aggiuntivi per l’apprendimento</summary>
+   <div class="g" style="margin-top:8px">
+    <label>Contachilometri<input id="rodo" type="number" step="0.1" inputmode="decimal"></label><label>Km con questo carburante dall’ultimo pieno<input id="rkmFuel" type="number" step="0.1" inputmode="decimal"></label>
+    <label>Autonomia GPL all’arrivo<input id="rga" type="number" inputmode="numeric"></label><label>Autonomia benzina all’arrivo<input id="rba" type="number" inputmode="numeric"></label>
+    <label>GPL dopo rifornimento<input id="rg" type="number" inputmode="numeric"></label><label>Benzina dopo rifornimento<input id="rb" type="number" inputmode="numeric"></label>
+    <label class="full" style="display:flex;align-items:center;gap:8px;padding-top:6px"><input id="rfull" type="checkbox" style="width:20px;min-height:20px;margin:0"> Pieno fino allo scatto automatico</label>
+   </div>
+  </details>
+  <button class="pri" id="rs">Salva rifornimento</button><div id="learnHint" aria-live="polite"></div>
+ </div>
+ <div class="card"><h3>Viaggio in corso</h3><div id="sum"></div><div id="log"></div>
+  <details><summary>Chiudi viaggio e registra tempi</summary>
+   <div class="g" style="margin-top:8px">
+    <label>Contachilometri finale<input id="endOdo" type="number" step="0.1" inputmode="decimal"></label>
+    <label>GPL residuo all’arrivo (km)<input id="endG" type="number" inputmode="numeric"></label>
+    <label>Benzina residua all’arrivo (km)<input id="endB" type="number" inputmode="numeric"></label>
+    <label>Tempo totale (soste comprese)<input id="endElapsed" type="text" inputmode="numeric" maxlength="6" placeholder="07:35" pattern="[0-9]{1,3}:[0-5][0-9]"></label>
+    <label class="full">Tempo effettivo di guida (opzionale)<input id="endDriving" type="text" inputmode="numeric" maxlength="6" placeholder="06:20" pattern="[0-9]{1,3}:[0-5][0-9]"></label>
+   </div>
+   <small>Inserisci la durata porta-a-porta, soste comprese. Se aggiungi il tempo di guida, l’app calcola entrambe le velocità medie.</small>
+   <div class="g" style="margin-top:8px"><button id="csv">Esporta CSV</button><button id="end" class="pri">Chiudi e archivia viaggio</button></div>
+  </details>
+ </div>
+ <details class="card"><summary>Preventivo e storico viaggi</summary><div id="prev"></div></details>
+</section>
 <section id="t-imp" class="tab" hidden>
- <div class="card"><h3>Sincronizzazione PC ↔ telefono</h3><small>Accedi con lo stesso account Google su PC e Samsung. Le liste, i prezzi confermati, i rifornimenti, i viaggi e i consumi appresi verranno conservati nel tuo spazio privato Firebase. Le modifiche restano salvate sul dispositivo anche quando sei offline.</small><div id="cloudStatus" class="hint" aria-live="polite">Controllo collegamento Firebase…</div><div class="g"><button id="cloudLogin" class="pri" type="button">Accedi con Google</button><button id="cloudSync" type="button" hidden>Sincronizza ora</button><button id="cloudLogout" type="button" hidden>Esci dall’account</button></div><small>Al primo accesso i dati presenti sul dispositivo vengono salvati in una copia locale di sicurezza e uniti a quelli già presenti nel cloud. Gli altri account non possono leggere i tuoi dati.</small></div>
- <div class="card"><h3>Auto configurata</h3><div class="car-profile"><b>Dacia Sandero Stepway Extreme MY25 Eco-G 120</b><small>1.199 cm³ · Bi-Fuel benzina/GPL · 90 kW / 120 CV a GPL</small><small>Riferimenti WLTP Dacia: 7,2 L/100 km GPL e 5,7 L/100 km benzina</small></div><small>Parametri iniziali calibrati in modo prudenziale per questo modello. Il consumo reale in autostrada cambia con velocità, carico, clima e traffico: correggili usando i tuoi rifornimenti. Il serbatoio identificato dalla targhetta è STAKO T65006212: capacità lorda 62 L e capacità dichiarata al riempimento dell’80% pari a 49 L. L’app usa 49 L come capacità caricabile prudenziale. Il volume realmente erogato può variare leggermente per temperatura e intervento del limitatore. Prezzo benzina e fattore cruscotto sono ipotesi modificabili. La penalità di sosta serve solo al confronto tra piani, non è una spesa effettiva.</small><div class="g" id="sets" style="margin-top:8px"></div><div class="hint" id="learningSummary"></div><div class="hint" id="learnInsights"></div><button id="applyLearned" type="button" class="pri">Usa consumi appresi dai miei rifornimenti</button></div></section>
+ <div class="card">
+  <h3>Sincronizzazione PC ↔ telefono</h3>
+  <small>Accedi con lo stesso account Google su PC e Samsung. Liste, prezzi personali, rifornimenti e apprendimento saranno nel tuo spazio privato.</small>
+  <div id="cloudStatus" class="hint" aria-live="polite">Controllo collegamento Firebase…</div>
+  <div class="cloud-actions"><button id="cloudLogin" class="pri" type="button">Accedi con Google</button><button id="cloudSync" type="button" hidden>Sincronizza ora</button><button id="cloudLogout" type="button" hidden>Esci dall’account</button></div>
+ </div>
+ <div class="card">
+  <h3>Dacia Sandero Stepway Extreme MY25 Eco-G 120</h3>
+  <div class="car-profile"><small>1.199 cm³ · 120 CV GPL · serbatoio STAKO T65006212: 62 L lordi / 49 L caricabili</small></div>
+  <details><summary>Parametri auto</summary><div class="g" id="sets" style="margin-top:8px"></div></details>
+  <details><summary>Apprendimento dai miei viaggi</summary><div class="hint" id="learningSummary"></div><div class="hint" id="learnInsights"></div><button id="applyLearned" type="button" class="pri">Applica consumi appresi</button></details>
+ </div>
+</section>
 </main>
-<nav><button data-t="piano">Piano</button><button data-t="prezzi">Prezzi</button><button data-t="reg">Registro</button><button data-t="imp">Auto</button></nav>
+<nav><button data-t="piano">Piano</button><button data-t="prezzi">Aree</button><button data-t="reg">Rifornimento</button><button data-t="imp">Auto</button></nav>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js"></script>
-<script src="app.js"></script></body></html>
+<script src="firebase-config.js"></script><script src="app.js"></script>
+</body></html>

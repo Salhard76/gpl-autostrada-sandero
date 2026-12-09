@@ -1,3 +1,27 @@
+# CHANGELOG
+
+## v2.9.0 – Piano compatto per smartphone
+- La schermata Piano mostra una sola sosta consigliata; alternative e costo delle soste successive sono in un pannello richiudibile.
+- Ridotti spazi, dimensioni e ingombro della schermata in verticale, mantenendo pulsanti e campi comodi da toccare.
+- La barra inferiore a quattro sezioni resta sempre disponibile e tiene conto dell’area di sicurezza del display.
+- Nessuna modifica alle priorità dei dati personali o alla struttura Firebase.
+
+## v2.8.0 – Importazione GPL essenziale, chiusure diurne e interfaccia smartphone
+- L'importazione Autostrade mantiene solo prezzi GPL e chiusure di area che si sovrappongono alla fascia 07:00–22:00.
+- Ignorati gli altri carburanti, AdBlue, ricariche, marchi, servizi e note non pertinenti.
+- Le aree senza prezzo GPL restano evidenziate per completamento manuale. I prezzi personali mantengono sempre la priorità.
+- Correzione Firebase: serializzazione ricorsiva e reversibile di tutti gli array annidati in ogni documento, compresi `trip.lastPlan`, aree, registro e apprendimento.
+- Interfaccia mobile ridotta: parametri avanzati, storico, chiusura viaggio e impostazioni in pannelli richiudibili; comandi principali più grandi e schede più compatte.
+- Nuova cache Service Worker `gpl-v2-8-0`.
+- Le nuove liste Autostrade sostituiscono le chiusure importate in precedenza: le chiusure non più presenti vengono rimosse anche durante la fusione cloud.
+- Le chiusure totali senza orario leggibile restano visibili per controllo manuale e rendono l'area temporaneamente non selezionabile.
+- Migrazione dei dati legacy: rimossi marchi, servizi e tuple di chiusura non verificabili; restano solo i dati pertinenti al rifornimento GPL e al posizionamento.
+
+- Corretto il formato degli eventi di chiusura aree durante la sincronizzazione Firebase: le tuple `ev` vengono salvate come mappe Firestore e ricostruite nel formato locale originale alla lettura.
+- Correzione applicata sia alle aree di servizio sia alle voci importate in attesa di verifica.
+- Evitato l'errore Firestore `Nested arrays are not supported` senza modificare o cancellare i dati locali.
+- Aggiornata la cache PWA per forzare il caricamento della versione corretta.
+
 # CHANGELOG – GPL Autostrada Sandero v2.7.2
 
 ## Correzione Firebase API key

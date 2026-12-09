@@ -1,7 +1,7 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const {TextEncoder}=require('util');
 let code=fs.readFileSync(__dirname+'/app.js','utf8').replace(/\ninit\(\);\s*$/,'');
-code += `\nglobalThis.TEST={S,parse,parseAutostrade,parseLoose,closedDuring,plan,estimateD,directionFromText,priceOK,hasNum,mapsDirectionsUrl,DEF,LIMITS,matchStation,recommendNextStop,projectAfterRefuel,costOf,recordFullFill,learnedValue,updateLearnedConsumption,median,applyImportedPrice,makeRefuelComparison,parseDuration,summarizeTrip,recordDistanceCheck,learnDashFactor,explicitDirection,extractAreaEvents,importAreaRecord,cloudMergeState,cloudSplitState};`;
+code += `\nglobalThis.TEST={S,parse,parseAutostrade,parseLoose,closedDuring,plan,estimateD,directionFromText,priceOK,hasNum,mapsDirectionsUrl,DEF,LIMITS,matchStation,recommendNextStop,projectAfterRefuel,costOf,recordFullFill,learnedValue,updateLearnedConsumption,median,applyImportedPrice,makeRefuelComparison,parseDuration,summarizeTrip,recordDistanceCheck,learnDashFactor,explicitDirection,extractAreaEvents,importAreaRecord,cloudMergeState,cloudSplitState,cloudJoinDocs,parseEvents,isWholeStationClosure,closureOverlapsDaytime,cloudFirestorePack,cloudFirestoreUnpack,cloudHasNestedArray,cleanImportedAreaData};`;
 const ctx={localStorage:{getItem(){return null},setItem(){}},console,Date,Math,Number,String,Array,Float64Array,Int32Array,Uint8Array,Float32Array,Map,Set,JSON,RegExp,Promise,TextEncoder};
 vm.createContext(ctx);vm.runInContext(code,ctx);
 const t=ctx.TEST;
@@ -371,14 +371,14 @@ const gnParsed=t.parse(autostradeGN);
 assert.strictEqual(gnParsed.length,3,'Autostrade paste should be split into individual station records');
 assert.strictEqual(gnParsed[0].name,'Arno Ovest');
 assert.strictEqual(gnParsed[0].ramo,'A1 Milano-Napoli','Preserve the full route-branch label from RAMO');
-assert.strictEqual(gnParsed[0].fuelStation,'Ip Gruppo Api','Capture the fuel-station brand');
+assert.strictEqual(gnParsed[0].fuelStation,undefined,'Do not import fuel-station brand');
 assert.strictEqual(gnParsed[0].gpl,.929,'Parse GPL price located on the next line');
 assert.strictEqual(gnParsed[0].km,321.5);
 assert.strictEqual(gnParsed[0].explicitDir,'GN','Napoli direction should map to Genova → Napoli');
-assert(gnParsed[0].serviceNotes.some(x=>x.includes('servizi igienici')),'Notes outside EVENTI_AREA should also be extracted');
+assert.strictEqual(gnParsed[0].serviceNotes,undefined,'Do not store non-fuel service notes at all');
 assert.strictEqual(gnParsed[1].ev.length,1,'Parse dated overnight closure events');
 assert(gnParsed[1].eventNotes[0].includes('chiusa'));
-assert(gnParsed[1].issues.some(x=>x.includes('CHIUSURA AREA / DISTRIBUTORE')));
+assert(gnParsed[1].issues.some(x=>x.includes('CHIUSURA DIURNA PROGRAMMATA')));
 assert.strictEqual(gnParsed[2].gpl,null,'An area without a GPL price must not inherit a nearby petrol price');
 assert(gnParsed[2].issues.some(x=>x.includes('Prezzo GPL non presente')));
 assert.strictEqual(t.explicitDirection('Milano'),'NG','Autostrade direction Milano should map to Napoli → Genova');
@@ -408,8 +408,8 @@ const ngParsed=t.parse(autostradeNG);
 assert.strictEqual(ngParsed.length,1);
 assert.strictEqual(ngParsed[0].explicitDir,'NG');
 assert.strictEqual(ngParsed[0].gpl,.943);
-assert(ngParsed[0].eventNotes[0].includes('camper service chiuso'));
-assert(ngParsed[0].issues.some(x=>x.includes('Limitazione di un servizio')),'A closed camper service must be flagged as an amenity issue, not as a full station closure');
+assert.strictEqual(ngParsed[0].eventNotes.length,0,'Ignore camper service closures');
+assert.strictEqual(ngParsed[0].issues.length,0,'Non-fuel service notes should not be surfaced');
 assert.strictEqual(ngParsed[0].ev.length,0,'A service-only issue must not close the fuel station automatically');
 const tevere=`Tevere Ovest
 Autostrada: A1
@@ -425,7 +425,7 @@ GPL:
 € 0.899/L`;
 const tevereParsed=t.parse(tevere);
 assert.strictEqual(tevereParsed.length,1);
-assert.strictEqual(tevereParsed[0].ev.length,3,'Every dated closure event in the area card must be retained');
+assert.strictEqual(tevereParsed[0].ev.length,3,'21:00 closures are retained because they overlap the 21:00-22:00 part of the daytime operating window');
 assert.strictEqual(tevereParsed[0].eventNotes.length,3);
 const untimedClosure=t.parse(`Area temporaneamente chiusa\nAutostrada: A1\nDirezione Napoli, al km 500\nEVENTI_AREA:\nL'area di servizio Area temporaneamente chiusa e' chiusa per lavori\nSERVIZI_GENERICI:\nStazione di rifornimento: Q8\nLISTA_PREZZI_CARB:\nGPL:\n€ 0.899/L`);
 assert.strictEqual(untimedClosure.length,1);
@@ -461,7 +461,7 @@ const localCloudState={
 };
 const remoteCloudState={
  vehicle:localCloudState.vehicle,set:{...t.DEF,cons:7.2},trip:{dir:'GN',pos:0,g:390,b:200,m:.2},
- st:[{id:2,dir:'GN',name:'Area prova',ramo:'A1',km:100,d:100,gpl:.999,ts:400,src:'Autostrade.it',priceOwner:'imported',importedAt:400,ev:[[0,0,23,59,'2026-12-10','2026-12-10']],importIssues:['nota importata']}],
+ st:[{id:2,dir:'GN',name:'Area prova',ramo:'A1',km:100,d:100,gpl:.999,ts:400,src:'Autostrade.it',priceOwner:'imported',importedAt:400,ev:[[7,0,22,0,'2026-12-10','2026-12-10']],eventNotes:["L'area di servizio Area prova e' chiusa dalle ore 07:00 alle ore 22:00 dal giorno 10/12/2026 al giorno 10/12/2026 per lavori"],importIssues:['nota importata']}],
  ign:[],log:[{t:200,k:'r',f:'Benzina',L:5,total:9}],rd:[{t:201,pos:200,g:150,seg:0}],trips:[{date:'06/12/2026',dir:'GN',actualKm:700,actualSpend:20}],
  learn:{samples:{GPL:[],Benzina:[{t:202,cons:5.8}]},fullAnchors:{GPL:null,Benzina:null},fuelSinceFull:{GPL:0,Benzina:0},dashboardSamples:[{key:'dash-1',t:202,km:50,ratio:1}],manualOverride:{cons:false,consB:false,c:false},comparisons:[],distanceChecks:[]}
 };
@@ -469,6 +469,12 @@ const mergedCloud=t.cloudMergeState(localCloudState,remoteCloudState,true);
 assert.strictEqual(mergedCloud.st.length,1,'Cloud merge must not duplicate the same service station');
 assert.strictEqual(mergedCloud.st[0].gpl,.879,'A user-confirmed price must beat a newer imported quote');
 assert.strictEqual(mergedCloud.st[0].ev.length,1,'The latest imported closure data must be retained');
+const clearedClosureMerge=t.cloudMergeState(
+ {...localCloudState,st:[{id:1,dir:'GN',name:'Area prova',ramo:'A1',km:100,d:100,gpl:.879,ts:300,src:'prezzo pagato da te',priceOwner:'user',importedAt:500,ev:[],eventNotes:[],importIssues:[],unavailable:false}]},
+ {...remoteCloudState,st:[{id:2,dir:'GN',name:'Area prova',ramo:'A1',km:100,d:100,gpl:.999,ts:400,src:'Autostrade.it',priceOwner:'imported',importedAt:400,ev:[[21,0,6,0,'2026-12-10','2026-12-11']],eventNotes:["L'area di servizio Area prova e' chiusa dalle ore 21:00 alle ore 06:00 dal giorno 10/12/2026 al giorno 11/12/2026 per lavori"],importIssues:['CHIUSURA DIURNA PROGRAMMATA'],unavailable:false}]},true);
+assert.strictEqual(clearedClosureMerge.st[0].ev.length,0,'A newer Autostrade list without closure must clear the old closure in cloud merge');
+assert.strictEqual(clearedClosureMerge.st[0].importIssues.length,0,'Resolved imported warnings must clear with the newest list');
+assert.strictEqual(clearedClosureMerge.st[0].gpl,.879,'The personal GPL price remains protected when closures are refreshed');
 assert.strictEqual(mergedCloud.set.cons,7.6,'Locally newer settings must be preserved');
 assert.strictEqual(mergedCloud.log.length,2,'Refuel history from both devices must be merged');
 assert.strictEqual(mergedCloud.rd.length,2,'Dashboard readings from both devices must be merged');
@@ -479,4 +485,147 @@ const cloudDocs=t.cloudSplitState(mergedCloud);
 assert.deepStrictEqual(Object.keys(cloudDocs).sort(),['areas','base','learning','records']);
 assert(cloudDocs.areas.st.length===1);
 
+// Firestore cannot store nested arrays. Closure tuples are encoded as maps in
+// cloud documents and restored to the app's original tuple format after reading.
+const withClosures={...mergedCloud,
+ st:[{id:77,dir:'GN',name:'Area con chiusura',ramo:'A1',km:464.7,d:405,gpl:.899,ev:[[21,0,6,0,'2026-12-10','2026-12-11']],eventNotes:["L'area di servizio Area con chiusura e' chiusa dalle ore 21:00 alle ore 06:00 dal giorno 10/12/2026 al giorno 11/12/2026 per lavori"]}],
+ ign:[{key:'pending-1',name:'Area da verificare',dir:'NG',ev:[[22,30,5,0,'2026-12-12','2026-12-13']]}]
+};
+const packedClosures=t.cloudSplitState(withClosures);
+assert.strictEqual(Array.isArray(packedClosures.areas.st[0].ev[0]),false,'Firestore closure tuple must be encoded as a map, not a nested array');
+assert.strictEqual(packedClosures.areas.st[0].ev[0].startHour,21);
+assert.strictEqual(packedClosures.areas.ign[0].ev[0].startDate,'2026-12-12');
+const restoredClosures=t.cloudJoinDocs(packedClosures);
+assert(Array.isArray(restoredClosures.st[0].ev[0]),'Closure event is restored to the local tuple format');
+assert.deepStrictEqual(Array.from(restoredClosures.st[0].ev[0]),[21,0,6,0,'2026-12-10','2026-12-11']);
+assert.strictEqual(restoredClosures.ign[0].ev.length,0,'Out-of-window night closures are removed during cloud migration');
+
 console.log('ALL TESTS PASSED');
+
+
+// v2.8: Autostrade import keeps only GPL prices and daytime whole-area closures.
+const dayList=`Arno Ovest
+Autostrada: A1
+RAMO:
+A1 Milano-Napoli
+Direzione Napoli, al km 321.5
+SERVIZI_BRAND:
+    IP GRUPPO API
+Stazione di rifornimento: Ip Gruppo Api
+LISTA_PREZZI_CARB:
+    Benzina:
+    € 1.899/L
+    Gasolio:
+    € 2.179/L
+    GPL:
+    € 0.929/L
+    Metano:
+    € 2.049/L
+EVENTI_AREA:
+    L'area di servizio Arno ovest e' chiusa dalle ore 07:00 alle ore 22:00 dal giorno 10/12/2026 al giorno 11/12/2026 per lavori
+Stazione di ricarica elettrica:
+Free To X
+
+Badia Al Pino Ovest
+Autostrada: A1
+RAMO:
+A1 Milano-Napoli
+Direzione Napoli, al km 362.3
+EVENTI_AREA:
+    L'area di servizio Badia al Pino ovest e' chiusa dalle ore 21:00 alle ore 06:00 dal giorno 10/12/2026 al giorno 11/12/2026 per lavori
+SERVIZI_GENERICI:
+    Camper service
+LISTA_PREZZI_CARB:
+    GPL:
+    € 0.939/L
+    Benzina:
+    € 1.899/L
+    Metano:
+    € 2.049/L
+
+Tevere Ovest
+Autostrada: A1
+RAMO:
+A1 Milano-Napoli
+Direzione Napoli, al km 464.7
+EVENTI_AREA:
+    L'area di servizio Tevere ovest e' chiusa dalle ore 22:00 alle ore 06:00 dal giorno 17/12/2026 al giorno 18/12/2026 per lavori
+
+Flaminia Ovest
+Autostrada: A1
+RAMO:
+A1 Milano-Napoli
+Direzione Napoli, al km 509.1
+EVENTI_AREA:
+    L'area di servizio Flaminia ovest e' chiusa dalle ore 23:00 alle ore 06:00 dal giorno 11/12/2026 al giorno 12/12/2026 per lavori
+    Il camper service e' chiuso
+`;
+const minimalParsed=t.parse(dayList);
+assert.strictEqual(minimalParsed.length,4);
+const arno=minimalParsed.find(x=>x.name==='Arno Ovest');
+assert.strictEqual(arno.gpl,.929);
+assert.strictEqual(arno.ev.length,1,'Daytime 07:00-22:00 whole-area closure must be retained');
+assert(arno.eventNotes[0].includes('chiusa'));
+assert.strictEqual(arno.fuelStation,undefined,'Distributor brand/name must not be imported');
+assert.strictEqual(arno.serviceNotes,undefined,'Non-fuel service notes are not stored');
+const badia=minimalParsed.find(x=>x.name==='Badia Al Pino Ovest');
+assert.strictEqual(badia.gpl,.939);
+assert.strictEqual(badia.ev.length,1,'21:00-06:00 overlaps 21:00-22:00 daytime planning window');
+const tevereNight=minimalParsed.find(x=>x.name==='Tevere Ovest');
+assert.strictEqual(tevereNight.ev.length,0,'A wholly night-time 22:00-06:00 closure must be ignored');
+const flaminia=minimalParsed.find(x=>x.name==='Flaminia Ovest');
+assert.strictEqual(flaminia.ev.length,0,'A wholly night-time 23:00-06:00 closure must be ignored');
+assert.strictEqual(t.closureOverlapsDaytime([7,0,22,0,'2026-12-10','2026-12-11']),true);
+assert.strictEqual(t.closureOverlapsDaytime([22,0,6,0,'2026-12-10','2026-12-11']),false);
+assert.strictEqual(t.closureOverlapsDaytime([6,0,8,0,'2026-12-10','2026-12-10']),true);
+assert.strictEqual(t.closureOverlapsDaytime([23,0,6,0,'2026-12-10','2026-12-11']),false);
+assert.strictEqual(t.isWholeStationClosure('Il camper service e\' chiuso'),false,'Camper-service note is not a station closure');
+
+// Nested arrays anywhere in cloud documents (including base.trip.lastPlan) must be
+// reversibly packed before Firestore writes, not just station.ev tuples.
+const cloudState={
+ vehicle:'dacia',set:{cap:49},trip:{dir:'GN',lastPlan:{stops:[{s:{name:'A',ev:[[21,0,6,0,'2026-12-10','2026-12-11']]},q:1}],tuple:[[1,2],[3,4]]}},
+ st:[{id:1,dir:'GN',name:'Area',ramo:'A1',d:10,gpl:.9,ev:[[7,0,22,0,'2026-12-10','2026-12-10']]}],
+ ign:[{name:'Pending',issues:['x'],ev:[[7,0,22,0,'2026-12-10','2026-12-10']]}],
+ log:[{t:1,meta:{matrix:[[1,2],[3,4]]}}],rd:[],trips:[],
+ learn:{samples:{GPL:[],Benzina:[]},dashboardSamples:[],nested:[[1],[2]]}
+};
+const cloudDocs28=t.cloudSplitState(cloudState);
+for(const [name,doc] of Object.entries(cloudDocs28))assert.strictEqual(t.cloudHasNestedArray(doc),false,`Firestore document ${name} must not contain nested arrays`);
+const joined28=t.cloudJoinDocs(cloudDocs28);
+assert.strictEqual(JSON.stringify(joined28.trip.lastPlan.stops[0].s.ev),JSON.stringify(cloudState.trip.lastPlan.stops[0].s.ev));
+assert.strictEqual(JSON.stringify(joined28.trip.tuple),JSON.stringify(cloudState.trip.tuple));
+assert.strictEqual(JSON.stringify(joined28.log[0].meta.matrix),JSON.stringify(cloudState.log[0].meta.matrix));
+assert.strictEqual(JSON.stringify(joined28.learn.nested),JSON.stringify(cloudState.learn.nested));
+const recursivePack=t.cloudFirestorePack({x:[[[1]],2]});
+assert.strictEqual(t.cloudHasNestedArray(recursivePack),false);
+assert.strictEqual(JSON.stringify(t.cloudFirestoreUnpack(recursivePack)),JSON.stringify({x:[[[1]],2]}));
+
+// Legacy imported metadata is stripped and only daytime whole-area closures survive migration.
+const legacyArea={name:'Area legacy',fuelStation:'Q8',serviceNotes:['Camper service closed'],brands:['Q8'],services:['Ristoro'],chargingStations:['Free To X'],otherFuelPrices:{benzina:1.9},ev:[[22,0,6,0,'2026-12-10','2026-12-11'],[21,0,6,0,'2026-12-11','2026-12-12']],eventNotes:["L'area di servizio Area legacy e' chiusa dalle ore 22:00 alle ore 06:00 dal giorno 10/12/2026 al giorno 11/12/2026 per lavori"]};
+t.cleanImportedAreaData(legacyArea);
+assert.strictEqual(legacyArea.fuelStation,undefined);
+assert.strictEqual(legacyArea.serviceNotes,undefined);
+assert.strictEqual(legacyArea.brands,undefined);
+assert.strictEqual(legacyArea.services,undefined);
+assert.strictEqual(legacyArea.chargingStations,undefined);
+assert.strictEqual(legacyArea.otherFuelPrices,undefined);
+assert.strictEqual(legacyArea.closureNeedsCheck,undefined);
+assert.strictEqual(legacyArea.ev.length,0,'Old night-only closure entries are removed during migration');
+
+// Unparsed full-area closures remain flagged for manual review; amenity-only closures are ignored.
+const unknownClosed=t.parse(`Area senza orario\nAutostrada: A1\nDirezione Napoli, al km 500\nEVENTI_AREA:\nL'area di servizio Area senza orario e' chiusa per lavori\nSERVIZI_GENERICI:\nCamper service\n`)[0];
+assert.strictEqual(unknownClosed.unavailable,true);
+assert(unknownClosed.eventNotes.length===1,'The full-area note without a recognizable time remains available for manual review');
+const amenityOnly=t.parse(`Area con camper service\nAutostrada: A1\nDirezione Napoli, al km 501\nEVENTI_AREA:\nL'area di servizio Area con camper service ha il camper service chiuso\n`)[0];
+assert.strictEqual(amenityOnly.unavailable,false,'An amenity closure must not make the entire station unavailable');
+assert.strictEqual(amenityOnly.eventNotes.length,0);
+
+// Legacy amenity-only notes must not exclude the whole service station.
+const legacyAmenity={name:'San Nicola Est',eventNotes:["L'area di servizio San Nicola est ha il camper service chiuso"],ev:[[21,0,6,0,'2026-12-10','2026-12-11']],unavailable:true,importIssues:['Camper service chiuso']};
+t.cleanImportedAreaData(legacyAmenity);
+assert.strictEqual(legacyAmenity.unavailable,false);
+assert.strictEqual(legacyAmenity.ev.length,0);
+assert.strictEqual(legacyAmenity.eventNotes.length,0);
+assert.strictEqual(legacyAmenity.importIssues.length,0,'Legacy camper/service warnings are removed during migration');
+assert.strictEqual(t.closureOverlapsDaytime([25,0,6,0,'2026-12-10','2026-12-11']),false,'Impossible event hour is rejected');
