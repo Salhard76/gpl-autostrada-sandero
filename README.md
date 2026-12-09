@@ -1,4 +1,4 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.11.1)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.13.1)
 
 PWA compatta e ottimizzata per smartphone per pianificare le soste GPL sulla tratta Genova ⇄ Napoli. Mantiene Firebase/Google Sign-In e la sincronizzazione privata PC ↔ telefono.
 
@@ -43,13 +43,36 @@ service cloud.firestore {
 
 I dati locali vengono salvati in `localStorage` e copiati in un backup locale prima della prima unione cloud. I documenti Firestore sono divisi in `base`, `areas`, `records` e `learning`. La serializzazione ricorsiva codifica gli array annidati con un marcatore reversibile: Firestore non accetta array direttamente contenuti in altri array, anche se questi compaiono in oggetti di viaggio o piani memorizzati. Al download i valori vengono ripristinati nella struttura originale.
 
+## v2.13.1 — Versione consolidata
+
+Unisce le progressive ricalcolate della 2.13.0 (Genova → Napoli 702,6 km; Napoli → Genova 710,7 km, distanza totale specifica per direzione) con il confronto in costo netto della 2.12.1.
+
+- La migrazione delle progressive sposta anche la posizione del viaggio in corso, se coincideva con la vecchia progressiva di un'area migrata: così un'area già superata non ricompare “davanti” (a nord lo scarto arriva a circa 10 km). Vale sia per i dati locali sia per la fusione con Firebase.
+- Se la prima sosta del piano ottimizzato coincide con il miglior prezzo raggiungibile, il piano viene calcolato una volta sola.
+- Il calcolo arrotonda per difetto il carburante a ogni area attraversata (scelta prudenziale), quindi i costi dei piani sono precisi entro circa ±1 €: sotto 1 € di differenza l'app dichiara le due strategie equivalenti.
+
+## v2.12.1 — Confronto strategie in costo netto
+
+Nel confronto fra “prezzo migliore subito” e “spesa complessiva ottimizzata” le due cifre sono ora costi comparativi netti omogenei: rifornimenti, meno valore del GPL residuo all’arrivo, più penalità soste, con il dettaglio sotto (la differenza mostrata coincide con la differenza fra le due cifre). Prima erano rifornimenti lordi e non confrontabili. Il preventivo iniziale e il consuntivo di viaggio restano basati sulla spesa lorda.
+
+## v2.12.0 — Ottimizzazione e correzioni
+- Corretto il progressivo di Casilina Est (Napoli → Genova) da 109 a 101 km, con migrazione anche dei dati locali/cloud che avevano ancora il valore precedente.
+- Il Piano conserva i campi digitati anche durante cambio scheda e aggiornamento Firebase; li applica solo premendo Calcola.
+- Margine di sicurezza 0% selezionabile e gestito senza fallback involontario al 20%.
+- Al ritorno in primo piano, l’orario di partenza automatico viene aggiornato; un orario modificato manualmente resta invariato.
+- Ottimizzatore con benzina di supporto conteggiata cumulativamente in blocchi prudenziali da 5 km. Il piano principale propone una prima pompa entro la finestra GPL prudenziale; il piano economico complessivo può valutare anche l'uso di benzina prima della prima pompa e lo segnala esplicitamente quando supera quella finestra.
+- Il Piano confronta “miglior prezzo raggiungibile subito” e “piano ottimizzato per l’intero viaggio”, mostrando prima sosta, rifornimenti stimati e differenza dell’indice economico. Il primo è vincolato alla finestra GPL prudenziale; l'alternativa economica può usare benzina prima della prima pompa e viene segnalata come scelta non equivalente alla sosta GPL sicura. Il comando per selezionare la prima sosta alternativa è mostrato soltanto quando questa rientra nella finestra prudenziale.
+- Service Worker network-first per le risorse dello stesso dominio, con fallback cache offline e cache versionata v2.13.1.
+- Manifest con icone separate per uso normale e maskable.
+- Rilascio ripulito: test automatici esclusi dallo ZIP utente.
+
 ## Aggiornamento GitHub Pages
 
 1. Estrai lo ZIP.
 2. Nel repository GitHub usa **Code → Add file → Upload files**.
 3. Carica i file contenuti nella cartella, sostituendo quelli esistenti nella radice.
 4. Fai **Commit changes**.
-5. Apri il sito e aggiorna; il Service Worker usa una cache nuova `gpl-v2-11-1`.
+5. Apri il sito e aggiorna; il Service Worker usa una cache nuova `gpl-v2-13-1`.
 
 Non cancellare i dati del browser e non cambiare repository/indirizzo: il primo dispositivo conserva il backup locale prima della sincronizzazione.
 
@@ -68,3 +91,5 @@ Per direzione mostra media GPL e relativo costo comparativo su 50 L, prezzo mini
 - **Andamento della media di tratta**: confronta le medie di due importazioni GPL con copertura di almeno il 75% delle aree posizionate. Una singola correzione manuale o un’importazione troppo parziale non viene spacciata per una variazione della media di tutta la tratta.
 
 Il riepilogo resta una vista compatta. La scheda Piano continua a determinare le soste effettivamente consigliabili in base ad autonomia, margine di sicurezza e chiusure all'orario di arrivo.
+
+Nota prestazioni: la benzina di supporto è contabilizzata cumulativamente in blocchi da 5 km; ogni tratta che richiede benzina viene arrotondata per eccesso nello stato del calcolo. È prudenziale e può richiedere qualche km di autonomia disponibile in più rispetto al consumo teorico. In un benchmark locale su Node desktop, con 40 aree e 300 km di autonomia benzina, una singola esecuzione del DP è passata da circa 3,45 s (v2.11.1) a circa 0,90 s (v2.12.0). Il confronto completo delle due strategie esegue due calcoli; i tempi effettivi dipendono dal dispositivo e dal numero di aree.
