@@ -1,4 +1,4 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.17.2)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.18.0)
 
 ## v2.16.0 — Identità grafica e scheda Informazioni
 
@@ -81,7 +81,7 @@ Interfaccia compatta a cinque schede: Piano, Aree, Rifornimento, Auto e Riepilog
 - Dacia Sandero Stepway Extreme MY25 Eco-G 120.
 - Consumi di riferimento: 7,2 L/100 km GPL e 5,7 L/100 km benzina (valori base, personalizzabili e appresi dai rifornimenti).
 - Serbatoio STAKO T65006212: 62 L lordi e 49 L caricabili di riferimento, da targhetta fornita dall'utente.
-- Riserva GPL predefinita 40 km; margine autostradale +20%.
+- Riserva GPL predefinita 80 km, coerente con la soglia sotto la quale il cruscotto non mostra più i km residui; margine autostradale +20%.
 
 ## Sincronizzazione Firebase
 

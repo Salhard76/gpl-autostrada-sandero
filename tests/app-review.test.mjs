@@ -293,3 +293,32 @@ test('il trend medio conserva la copertura delle stazioni con timestamp non vali
   // Cinque stazioni concorrono alla copertura, ma solo tre hanno timestamp validi.
   assert.equal(ctx.directionalImportedMeanTrend(positioned), null);
 });
+
+
+test('la classifica economica del report evidenzia i primi due prezzi validi, includendo i pari merito', () => {
+  const ctx = context({ priceEligibleForPlanning: station => station.valid !== false });
+  vm.runInContext(section('function cheapestPriceRanks(rows)', 'function trendText'), ctx);
+  const ranks = ctx.cheapestPriceRanks([
+    { station: { valid: true }, price: 0.899 },
+    { station: { valid: true }, price: 0.799 },
+    { station: { valid: true }, price: 0.799 },
+    { station: { valid: true }, price: 0.849 },
+    { station: { valid: false }, price: 0.699 }
+  ]);
+  assert.equal(ranks.get('0.799'), 1);
+  assert.equal(ranks.get('0.849'), 2);
+  assert.equal(ranks.has('0.699'), false);
+});
+
+test('il report pre-viaggio non introduce data, ora o budget e mantiene il confronto Excel su 50 L', () => {
+  const report = section('function printPreTripReport()', 'function cheapestPriceRanks');
+  assert.match(report, /Report PRE-VIAGGIO|Piano PRE-VIAGGIO/i);
+  assert.match(report, /Costo 50 L/);
+  assert.match(report, /window\.print\(\)/);
+  assert.doesNotMatch(report, /new Date\(|toLocaleDateString|toLocaleTimeString|budget|consuntivo/i);
+});
+
+test('la riserva predefinita e la migrazione della precedente soglia sono fissate a 80 km', () => {
+  assert.match(app, /const DEF=\{[^}]*res:80/);
+  assert.match(app, /if\(oldSet\.res===40\)settings\.res=80/);
+});

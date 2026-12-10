@@ -1,3 +1,12 @@
+## v2.18.0 — Report PRE-VIAGGIO e riserva GPL (10 dicembre 2026)
+- Aggiunto **Report PRE-VIAGGIO** nella scheda Piano, stampabile o salvabile in PDF, con impaginazione A4 orizzontale e struttura semplice sul modello del foglio Excel.
+- Incluse entrambe le tratte con km autostradali, progressive, distanze tra aree, prezzi GPL, BEST/RIF./PB, confronto su 50 L e arrivo.
+- Evidenziate visivamente le due aree più economiche per ciascuna direzione, senza alterare i consigli dell’algoritmo. La classifica include prezzi manuali/confermati validi.
+- Per la direzione selezionata il report riporta autonomia iniziale, riserva protetta, finestra prudenziale e soste del piano ottimizzato; l’altra direzione resta una tabella di confronto.
+- Esclusi data, ora, budget e dati post-viaggio.
+- Riserva GPL predefinita portata a 80 km; migrazione del precedente default di 40 km.
+- Cache Service Worker `gpl-v2-18-0`.
+
 ## v2.17.2 — Consolidamento tecnico e coerenza versione (10 dicembre 2026)
 - Corretta la versione interna mostrata nella scheda Informazioni: ora coincide con quella dell'interfaccia (`2.17.2`).
 - Ottimizzato il raggruppamento dei duplicati fisici MIMIT tramite bucket per nome canonico. Restano invariati alias, controllo autostrada, coordinate e progressiva chilometrica.
@@ -15,6 +24,7 @@
 - Cache Service Worker aggiornata a `gpl-v2-16-0`.
 
 # CHANGELOG — GPL Autostrada Sandero
+
 
 ## v2.17.1 — Segnalazioni MIMIT pertinenti (10 dicembre 2026)
 - Rimossa dal messaggio di aggiornamento la segnalazione generica sul numero di righe CSV anomale: il parser non può stabilire a quale area preimpostata appartengano righe che non riesce a interpretare.

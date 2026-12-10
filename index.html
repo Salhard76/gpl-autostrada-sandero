@@ -125,7 +125,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
    <img class="brand-icon" src="icon-192.png" alt="">
    <div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div>
   </div>
-  <div class="head-actions"><small class="app-version" id="appVersion">v2.17.2</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
+  <div class="head-actions"><small class="app-version" id="appVersion">v2.18.0</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
  </div>
 </header>
 <dialog id="infoDialog" class="info-dialog" aria-labelledby="infoTitle">
@@ -152,7 +152,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   <div class="seg" id="dirs"><button data-d="GN">Genova → Napoli</button><button data-d="NG">Napoli → Genova</button></div>
   <label>Autonomia GPL sul cruscotto (km)<input id="ig" type="number" inputmode="numeric" placeholder="Es. 390"></label>
   <label style="margin-top:8px">Dove ti trovi<select id="ip"></select></label>
-  <button class="pri" id="go">Trova la sosta GPL più conveniente</button>
+  <div class="g" style="margin-top:8px"><button class="pri" id="go">Trova la sosta GPL più conveniente</button><button id="printPreTrip" type="button">Report PRE-VIAGGIO</button></div>
   <details><summary>Altri parametri <span class="summary-note">benzina · margine · partenza</span></summary>
    <div class="g" style="margin-top:8px">
     <label>Autonomia benzina (km)<input id="ib" type="number" inputmode="numeric" placeholder="Opzionale"></label>

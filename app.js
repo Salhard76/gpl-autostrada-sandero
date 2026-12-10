@@ -1,6 +1,6 @@
 
 'use strict';
-const APP_VERSION='2.17.2';
+const APP_VERSION='2.18.0';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
 const ROUTE_TOTAL={GN:702.6,NG:710.7};
 const routeTotal=dir=>ROUTE_TOTAL[dir]??ROUTE_TOTAL.GN;
@@ -38,7 +38,7 @@ function correctKnownRoutePosition(station){
 const OLD_TS={a:Date.parse('2026-12-06T12:00'),x:Date.parse('2026-10-15T12:00')};
 const VEHICLE_ID='dacia-sandero-stepway-extreme-my25-eco-g-120';
 const SUMMARY_LITRES=50,LONG_GAP_KM=60;
-const DEF={cap:49,cons:7.2,consB:5.7,pB:1.9,c:1,res:40,bRes:80,pen:3,v:100,pD:0};
+const DEF={cap:49,cons:7.2,consB:5.7,pB:1.9,c:1,res:80,bRes:80,pen:3,v:100,pD:0};
 const EMPTY_LEARN=()=>({samples:{GPL:[],Benzina:[]},fullAnchors:{GPL:null,Benzina:null},fuelSinceFull:{GPL:0,Benzina:0},dashboardSamples:[],manualOverride:{cons:false,consB:false,c:false},comparisons:[],distanceChecks:[]});
 const LAB={cap:'GPL caricabile operativo (L)',cons:'Consumo GPL di riferimento (L/100 km)',consB:'Consumo benzina di riferimento (L/100 km)',pB:'Prezzo benzina di riferimento (€/L)',c:'Correzione autonomia cruscotto',res:'Riserva GPL (km)',bRes:'Riserva benzina (km)',pen:'Penalità di sosta nel confronto (€)',v:'Velocità media stimata (km/h)',pD:'GPL a destinazione (€/L, 0 = media)'};
 const LIMITS={cap:[10,60],cons:[4,18],consB:[3,15],pB:[.5,5],c:[.5,1.8],res:[0,150],bRes:[0,300],pen:[0,30],v:[30,130],pD:[0,3]};
@@ -109,6 +109,9 @@ function load(){
    // v2.1.1: aggiornamento del dato predefinito del serbatoio STAKO T65006212.
    // Migra il vecchio default 39,7 L (non un valore personalizzato) a 49 L caricabili.
    if(oldSet.cap===39.7 || oldSet.cap===49.6)settings.cap=49;
+   // v2.18.0: la soglia reale osservata sul cruscotto GPL è circa 80 km;
+   // migra il precedente valore predefinito di 40 km alla nuova riserva protetta.
+   if(oldSet.res===40)settings.res=80;
    const trip={dir:'GN',pos:0,g:'',b:'',m:.2,...j.trip};
    if(wasGeneric&&j.trip?.m===.1)trip.m=.2;
    if(migrateTripPosition(trip,j.st))routePositionMigrated=true;
@@ -1202,7 +1205,7 @@ function cloudMergeState(local,remote,localWins){
  const mergedTrip={dir:'GN',pos:0,g:'',b:'',m:.2,...cloudClone(winner.trip||{})};migrateTripPosition(mergedTrip,stations);
  return {
   vehicle:winner.vehicle||l.vehicle||r.vehicle||VEHICLE_ID,
-  set:{...DEF,...cloudClone(winner.set||{})},
+  set:{...DEF,...cloudClone(winner.set||{}),res:Number(winner.set?.res)===40?80:(winner.set?.res??DEF.res)},
   trip:mergedTrip,
   st:stations,
   ign:cloudUnion(r.ign,l.ign,x=>x.key||`${x.dir||'?'}|${nk(x.name||'')}|${road(x.ramo||'')}|${x.km??''}`),
@@ -1381,6 +1384,65 @@ function summaryForDirection(dir,state=S){
   saving50:mean!==null&&minPrice!==null?(mean-minPrice)*SUMMARY_LITRES:null,
   bestSelected,referenceCount,pbCount,trendCount,missing,unpositioned:all.length-positioned.length,
   unavailable,pending,lastProgress:last?Number(last.d):null,remaining,maxGap,longGaps,meanTrend,rows};
+}
+function printPreTripReport(){
+ const g=optNum($('#ig')?.value),dir=S.trip.dir||'GN',pos=Math.max(0,optNum($('#ip')?.value)||0),b=Math.max(0,optNum($('#ib')?.value)||0),margin=safetyMargin($('#im')?.value,S.trip.m??.2);
+ if(!(Number.isFinite(g)&&g>0)){alert('Inserisci prima i km residui GPL visualizzati dal cruscotto.');$('#ig')?.focus();return}
+ const trip={...S.trip,dir,pos,g,b,m:margin};
+ const options={dir,pos,g:g/Math.max(.1,S.set.c),b,m:margin,dep:depT()};
+ const rec=recommendNextStop(options),optimized=plan(options),safeKm=Math.floor(rec.safeKm),reserve=Math.round(S.set.res||80);
+ const currentArea=dirSt(dir).find(x=>Math.abs(Number(x.d)-pos)<.6);
+ const directionName=d=>d==='GN'?'Genova → Napoli':'Napoli → Genova';
+ const euro=n=>Number.isFinite(Number(n))?eu(n):'—';
+ const stopRows=optimized&&!optimized.impossible?optimized.stops.map((stop,i)=>{
+  const previous=i?optimized.stops[i-1].s.d:pos,dist=Math.max(0,stop.s.d-previous),support=i===0&&dist>rec.safeKm+.1;
+  return `<tr><td class="center">${i+1}</td><td><b>${esc(stop.s.name)}</b>${support?'<small class="warning">Supporto benzina prima della sosta</small>':''}</td><td class="num">${Math.round(stop.s.d)} km</td><td class="num">${Math.round(dist)} km</td><td class="num">${p3(stop.s.gpl)} €/L</td><td class="num">${Math.max(0,Number(stop.arr)||0).toFixed(0)} km</td><td class="num">${Number(stop.L).toFixed(1).replace('.',',')} L</td></tr>`;
+ }).join(''):'';
+ let advice='';
+ if(optimized&&!optimized.impossible){
+  advice=optimized.stops.length?`<table class="stops"><thead><tr><th>#</th><th>Sosta consigliata</th><th>Progressiva</th><th>Da precedente</th><th>GPL</th><th>GPL all’arrivo</th><th>Rifornire</th></tr></thead><tbody>${stopRows}</tbody></table>`:'<p class="plain-note">Con le autonomie inserite, il piano non prevede soste GPL prima della destinazione.</p>';
+ }else if(rec.best){
+  advice=`<p class="warning">Piano completo non calcolabile con i dati disponibili. Prima alternativa GPL raggiungibile nella finestra prudenziale: <b>${esc(rec.best.s.name)}</b>, a ${Math.round(rec.best.distance)} km, prezzo ${p3(rec.best.s.gpl)} €/L.</p>`;
+ }else{
+  advice='<p class="warning">Nessuna area con prezzo GPL verificabile raggiungibile nella finestra prudenziale. Non consumare la riserva: verifica le aree vicine e valuta il rifornimento/benzina di supporto.</p>';
+ }
+ const routeHtml=['GN','NG'].map(d=>{
+  const m=summaryForDirection(d),isActive=d===dir;
+  const rank=cheapestPriceRanks(m.rows);
+  const planMap=new Map();
+  if(isActive&&optimized&&!optimized.impossible)optimized.stops.forEach((x,i)=>planMap.set(String(x.s.id),i+1));
+  const rows=m.rows.map((r,i)=>{
+   const x=r.station,price=r.price,rankNo=price!==null&&priceEligibleForPlanning(x)?rank.get(Number(price).toFixed(3)):null;
+   const badges=[];
+   if(rankNo===1)badges.push('<span class="tag cheap1">PIÙ ECONOMICA</span>');
+   else if(rankNo===2)badges.push('<span class="tag cheap2">2ª PIÙ ECONOMICA</span>');
+   if(r.best)badges.push('<span class="tag">BEST</span>');
+   if(r.reference)badges.push('<span class="tag">RIF.</span>');
+   if(r.pb)badges.push('<span class="tag">PB</span>');
+   if(x.unavailable||cloudArray(x.ev).length)badges.push('<span class="tag warning">VERIFICARE CHIUSURA</span>');
+   if(price!==null&&!priceEligibleForPlanning(x))badges.push('<span class="tag warning">PREZZO DA VERIFICARE</span>');
+   const p=planMap.get(String(x.id));if(p)badges.push(`<span class="tag plan">SOSTA ${p}</span>`);
+   const gap=r.gap===null?r.progress:r.gap;
+   const rowClass=rankNo===1?'cheapest-first':rankNo===2?'cheapest-second':'';
+   return `<tr class="${rowClass}"><td class="center">${i+1}</td><td class="num">${hasNum(x.km)?Number(x.km).toFixed(1).replace('.',','):'—'}</td><td>${esc(x.ramo||'—')}</td><td class="num">${Math.round(r.progress)}</td><td class="num">${Math.round(gap)}</td><td><b>${esc(x.name)}</b><div class="tags">${badges.join(' ')}</div></td><td class="num">${price!==null?p3(price):'—'}</td><td class="num">${r.cost50!==null?euro(r.cost50):'—'}</td></tr>`;
+  }).join('');
+  const total=routeTotal(d),last=m.rows[m.rows.length-1],remaining=last?Math.max(0,total-last.progress):total;
+  const arrivalRow=`<tr class="arrival"><td colspan="3"><b>ARRIVO ${d==='GN'?'NAPOLI':'GENOVA'}</b></td><td class="num"><b>${total.toFixed(1).replace('.',',')}</b></td><td class="num"><b>${remaining.toFixed(1).replace('.',',')}</b></td><td colspan="3">${m.mean!==null?`Media GPL ${p3(m.mean)} €/L · ${euro(m.mean50)} / 50 L`:'Media GPL non disponibile'}</td></tr>`;
+  return `<section class="route-page ${d==='NG'?'second-page':''}"><h2>${directionName(d)}</h2>${isActive?`<p class="route-state">Tratta selezionata · autonomia GPL iniziale <b>${Math.round(g)} km</b> · posizione: <b>${pos===0?'partenza':esc(currentArea?.name||`${Math.round(pos)} km dalla partenza`)}</b> · riserva protetta <b>${reserve} km</b> · finestra prudenziale <b>${safeKm} km</b> · margine aggiuntivo +${Math.round(margin*100)}%</p>`:`<p class="route-state">Tabella prezzi e distanze · autonomia iniziale non applicata a questa direzione</p>`}<table><thead><tr><th>#</th><th>Km aut.</th><th>Aut.</th><th>Progressiva</th><th>Km dal prec.</th><th>Nome area</th><th>GPL €/L</th><th>Costo 50 L</th></tr></thead><tbody>${rows}${arrivalRow}</tbody></table><p class="legend">BEST = prezzo GPL minimo della tratta · RIF. = prezzo pari o inferiore alla media · PB = area aggiunta da Prezzi Benzina · le due aree più economiche sono evidenziate solo a fini visivi.${m.priced===0?' Nessun prezzo GPL valido disponibile.':''}${m.unpositioned?` ${m.unpositioned} area/e senza progressiva non sono inserite nella sequenza.`:''}</p></section>`;
+ }).join('');
+ const w=window.open('','_blank');
+ if(!w){alert('Il browser ha bloccato la finestra del report. Consenti i popup per questa app e riprova.');return}
+ const html=`<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piano GPL pre-viaggio</title><style>
+ @page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font:10px Arial,Helvetica,sans-serif;color:#17221c;margin:0}h1{font-size:17px;margin:0 0 5px}h2{font-size:14px;margin:0 0 5px;color:#174b35}.subhead{font-size:10px;margin:0 0 8px}.advice{border:1px solid #82998a;padding:7px 9px;margin:7px 0 9px}.advice h2{font-size:12px;margin:0 0 5px}.advice p{margin:3px 0}.route-page{page-break-after:always;break-after:page}.route-page:last-child{page-break-after:auto;break-after:auto}.route-state{font-size:9px;margin:0 0 6px;padding:5px;background:#eef3ef;border:1px solid #d5dfd8}table{width:100%;border-collapse:collapse;table-layout:auto;font-size:8.5px}th,td{border:1px solid #b9c5bd;padding:3px 4px;vertical-align:middle}th{background:#e8eee9;text-align:left;font-weight:700;white-space:nowrap}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.center{text-align:center}.tags{margin-top:2px}.tag{display:inline-block;font-size:7px;border:1px solid #aebbb2;border-radius:3px;padding:1px 3px;margin:1px 2px 0 0;white-space:nowrap}.cheap1{background:#dcefe1;border-color:#548b64;font-weight:bold}.cheap2{background:#edf3df;border-color:#9aa66a}.plan{background:#e2eaf5;border-color:#8298b4}.warning{color:#8b4a12;font-size:8px}.cheapest-first td{background:#f0f8f1}.cheapest-second td{background:#f8faef}.arrival td{background:#edf1ee;font-weight:bold}.legend{font-size:8px;color:#4b5a50;margin:5px 0 0}.stops{font-size:8px;margin-top:5px}.stops th{white-space:normal}.plain-note{margin:4px 0}.print-actions{margin:0 0 8px;display:flex;gap:8px}.print-actions button{padding:7px 12px;border:1px solid #52695a;background:#edf3ef;border-radius:5px;font-weight:bold}@media print{.print-actions{display:none}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+ </style></head><body><div class="print-actions"><button onclick="window.print()">Stampa / Salva PDF</button><button onclick="window.close()">Chiudi</button></div><h1>GPL AUTOSTRADA — PIANO PRE-VIAGGIO</h1><p class="subhead">Tabella operativa prezzi, distanze e soste consigliate · Confronto economico GPL su 50 L</p><section class="advice"><h2>CONSIGLI APP · ${directionName(dir)}</h2><p>Autonomia GPL indicata dal cruscotto: <b>${Math.round(g)} km</b> · Riserva da non utilizzare: <b>${reserve} km</b> · Autonomia prudenziale prima della riserva: <b>${safeKm} km</b>.</p>${advice}</section>${routeHtml}</body></html>`;
+ w.document.open();w.document.write(html);w.document.close();
+ w.addEventListener('load',()=>{try{w.focus()}catch(e){}});
+}
+
+function cheapestPriceRanks(rows){
+ const eligible=rows.filter(r=>r.price!==null&&priceEligibleForPlanning(r.station)).sort((a,b)=>a.price-b.price);
+ const distinct=[...new Set(eligible.map(r=>Number(r.price).toFixed(3)))];
+ return new Map(distinct.slice(0,2).map((price,i)=>[price,i+1]));
 }
 function trendText(trend){
  if(!trend)return 'storico prezzi in raccolta';
@@ -1697,7 +1759,7 @@ function init(){
  $('#idt').value=localDateTimeValue();departureManuallySet=false;
  $$('nav button').forEach(b=>b.onclick=()=>{tab(b.dataset.t);render()});
  $$('#dirs button').forEach(b=>b.onclick=()=>{S.trip.dir=b.dataset.d;S.trip.pos=0;clearRoutePositionDraft();S.trip.lastPlan=null;S.trip.initialEstimate=null;S.trip.startOdo=null;save();$('#res').innerHTML='';render()});
- $('#go').onclick=calc;$('#idt').addEventListener('input',()=>{departureManuallySet=true;invalidatePlan()});$('#idt').addEventListener('change',()=>{departureManuallySet=true;invalidatePlan()});
+ $('#go').onclick=calc;$('#printPreTrip')?.addEventListener('click',printPreTripReport);$('#idt').addEventListener('input',()=>{departureManuallySet=true;invalidatePlan()});$('#idt').addEventListener('change',()=>{departureManuallySet=true;invalidatePlan()});
  PLAN_DRAFT_IDS.forEach(id=>{const el=$('#'+id);el.addEventListener('input',()=>markPlanDraft(id));el.addEventListener('change',()=>{markPlanDraft(id);invalidatePlan()})});
  $('#sets').addEventListener('input',e=>{if(e.target.matches('input[data-k]'))e.target.dataset.dirty='1'});
  document.addEventListener('visibilitychange',refreshAutomaticDeparture);window.addEventListener('pageshow',refreshAutomaticDeparture);
