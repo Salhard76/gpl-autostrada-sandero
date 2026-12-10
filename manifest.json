@@ -1,5 +1,5 @@
 {
-  "name": "GPL Autostrada · Sandero Eco-G 120",
+  "name": "GPL Autostrada · Dacia Sandero Eco-G 120",
   "short_name": "GPL Sandero",
   "start_url": "./",
   "scope": "./",
@@ -7,7 +7,7 @@
   "background_color": "#eef1ee",
   "theme_color": "#075c3c",
   "lang": "it",
-  "description": "Pianificatore GPL per Dacia Sandero con sincronizzazione privata tra PC e smartphone tramite Firebase.",
+  "description": "Pianificatore GPL per Dacia Sandero con icona personalizzata, confronto soste e sincronizzazione privata.",
   "icons": [
     {
       "src": "icon-192.png",

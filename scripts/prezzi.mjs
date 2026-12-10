@@ -117,6 +117,88 @@ function betterObservation(current, candidate) {
   return candidate.communicatedAt === current.communicatedAt && candidate.gpl < current.gpl;
 }
 
+const DAY_MS = 86_400_000;
+
+function canonicalPlantName(value) {
+  let key = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
+  key = key.replace(/^snicola(?=est|ovest)/, 'sannicola').replace(/^montediquiesa/, 'montequiesa');
+  return key;
+}
+
+function addressKm(address) {
+  const match = String(address || '').match(/\bkm\.?\s*(\d{1,4})(?:[.,](\d{1,3}))?(?:\s*\+\s*(\d{1,3}))?/i);
+  if (!match) return null;
+  const base = Number(match[1]);
+  if (!Number.isFinite(base)) return null;
+  if (match[3]) return base + Number(match[3]) / 1000;
+  if (match[2]) return base + Number(`0.${match[2]}`);
+  return base;
+}
+
+function geoDistanceKm(a, b) {
+  const values = [a?.latitudine, a?.longitudine, b?.latitudine, b?.longitudine];
+  if (!values.every(value => value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value)))) return Infinity;
+  const rad = value => value * Math.PI / 180;
+  const [lat1, lon1, lat2, lon2] = values.map(Number);
+  const dLat = rad(lat2 - lat1), dLon = rad(lon2 - lon1);
+  const q = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(q)));
+}
+
+function samePhysicalPlant(a, b) {
+  if (canonicalPlantName(a?.nome) !== canonicalPlantName(b?.nome)) return false;
+  const roadA = roadFrom(a?.indirizzo), roadB = roadFrom(b?.indirizzo);
+  if (!roadA || !roadB || roadA !== roadB) return false;
+  const distance = geoDistanceKm(a, b);
+  if (distance > 0.65) return false;
+  const kmA = addressKm(a?.indirizzo), kmB = addressKm(b?.indirizzo);
+  return kmA === null || kmB === null || Math.abs(kmA - kmB) <= 1.5;
+}
+
+function choosePublishedMode(prices, snapshotTs) {
+  const all = Object.entries(prices || {}).map(([mode, value]) => ({ mode, ...value }));
+  if (!all.length) return null;
+  const fresh = all.filter(item => Number(item.communicatedAt) > 0 && Number(item.communicatedAt) <= snapshotTs && snapshotTs - Number(item.communicatedAt) <= 30 * DAY_MS);
+  const pool = fresh.length ? fresh : all;
+  pool.sort((a, b) => fresh.length
+    ? (Number(a.gpl) - Number(b.gpl)) || (Number(b.communicatedAt) - Number(a.communicatedAt))
+    : (Number(b.communicatedAt) - Number(a.communicatedAt)) || (Number(a.gpl) - Number(b.gpl)));
+  return pool[0];
+}
+
+export function collapseDuplicatePhysicalStations(stations, snapshotTs) {
+  const groups = [];
+  for (const station of stations || []) {
+    const group = groups.find(items => samePhysicalPlant(items[0], station));
+    if (group) group.push(station);
+    else groups.push([station]);
+  }
+  return groups.map(items => {
+    if (items.length === 1) return items[0];
+    const modes = {};
+    for (const station of items) {
+      for (const [mode, value] of Object.entries(station.prices || {})) {
+        const candidate = { ...value };
+        const current = modes[mode];
+        if (!current || Number(candidate.communicatedAt) > Number(current.communicatedAt) ||
+            (Number(candidate.communicatedAt) === Number(current.communicatedAt) && Number(candidate.gpl) < Number(current.gpl))) modes[mode] = candidate;
+      }
+    }
+    const selected = choosePublishedMode(modes, snapshotTs);
+    const representative = [...items].sort((a, b) => (Number(b.communicatedAt) || 0) - (Number(a.communicatedAt) || 0))[0];
+    return {
+      ...representative,
+      ids: [...new Set(items.flatMap(item => [String(item.id), ...(Array.isArray(item.ids) ? item.ids.map(String) : [])]))],
+      duplicateCount: items.length,
+      prices: modes,
+      gpl: selected?.gpl ?? representative.gpl,
+      mode: selected?.mode ?? representative.mode,
+      communicatedAt: selected?.communicatedAt ?? representative.communicatedAt,
+      communicatedAtText: selected?.communicatedAtText ?? representative.communicatedAtText
+    };
+  });
+}
+
 export function buildMimitPrices(registryText, pricesText, generatedAt = new Date().toISOString()) {
   const registry = parseMimitDocument(registryText);
   const R = {
@@ -144,6 +226,7 @@ export function buildMimitPrices(registryText, pricesText, generatedAt = new Dat
   }
   const extraction = prices.extraction || registry.extraction;
   if (!extraction) throw new Error('Data di estrazione MIMIT assente.');
+  const snapshotTs = parseSnapshotTimestamp(extraction);
   const P = {
     id: prices.col('idImpianto'), fuel: prices.col('descCarburante'), price: prices.col('prezzo'),
     self: prices.col('isSelf'), communicated: prices.col('dtComu')
@@ -168,22 +251,22 @@ export function buildMimitPrices(registryText, pricesText, generatedAt = new Dat
     if (betterObservation(modes.get(mode), candidate)) modes.set(mode, candidate);
   }
 
-  const snapshotTs = parseSnapshotTimestamp(extraction);
-  const impianti = [];
+  const rawImpianti = [];
   for (const [id, modes] of byStation) {
-    const available = [...modes.values()].sort((a, b) => a.gpl - b.gpl || b.communicatedAt - a.communicatedAt);
+    const available = [...modes.values()];
     if (!available.length) continue;
-    const selected = available[0];
+    const modeMap = Object.fromEntries([...modes.entries()].map(([mode, value]) => [mode, { gpl: value.gpl, communicatedAt: value.communicatedAt, communicatedAtText: value.communicatedAtText }]));
+    const selected = choosePublishedMode(modeMap, snapshotTs);
     const a = motorway.get(id);
-    const pricesByMode = {};
-    for (const [mode, value] of modes) pricesByMode[mode] = { gpl: value.gpl, communicatedAt: value.communicatedAt, communicatedAtText: value.communicatedAtText };
-    impianti.push({
+    const pricesByMode = modeMap;
+    rawImpianti.push({
       ...a, gpl: selected.gpl, mode: selected.mode, ts: snapshotTs,
       communicatedAt: selected.communicatedAt, communicatedAtText: selected.communicatedAtText,
       prices: pricesByMode
     });
   }
-  impianti.sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+  const impianti = collapseDuplicatePhysicalStations(rawImpianti, snapshotTs).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+  const mergedDuplicates = rawImpianti.length - impianti.length;
   return {
     fonte: 'Ministero delle Imprese e del Made in Italy — Osservatorio Prezzi Carburanti',
     licenza: 'Italian Open Data License 2.0',
@@ -194,7 +277,10 @@ export function buildMimitPrices(registryText, pricesText, generatedAt = new Dat
     statistiche: {
       impiantiAutostradali: motorway.size, righeGPL: gplRows, impiantiConGPL: impianti.length,
       prezziScartati: invalidPrices, righeModalitaNonIndicata: nonModeRows,
-      righeCSVAnomaleAnagrafica: registry.malformedRows.length, righeCSVAnomalePrezzi: prices.malformedRows.length
+      righeCSVAnomaleAnagrafica: registry.malformedRows.length, righeCSVAnomalePrezzi: prices.malformedRows.length,
+      righeCSVAnomaleAnagraficaEsempi: registry.malformedRows.slice(0, 25),
+      righeCSVAnomalePrezziEsempi: prices.malformedRows.slice(0, 25),
+      impiantiDuplicatiRaggruppati: mergedDuplicates
     },
     impianti
   };

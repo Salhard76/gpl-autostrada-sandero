@@ -1,4 +1,23 @@
+## v2.16.0 — Identità grafica e scheda Informazioni (10 dicembre 2026)
+- Nuova icona applicativa personalizzata: emblema geometrico metallico ispirato all’identità Dacia, goccia GPL e strada su fondo verde. Versioni 192 px, 512 px e maskable distinte.
+- L’icona è utilizzata nel manifest PWA, come icona browser, icona Apple Touch e nell’intestazione compatta.
+- Aggiunto il pulsante Informazioni (ⓘ) nell’angolo superiore destro. Apre una scheda modale di sola lettura con versione, profilo Sandero, serbatoio STAKO, consumi e riserva attualmente configurati, distanze delle tratte, fonti prezzi, copertura e stato della sincronizzazione Firebase.
+- Informazioni dinamiche: valori di consumo/capacità letti dalle impostazioni correnti, contatori aree/prezzi e stato cloud aggiornati all’apertura della scheda.
+- Dialog accessibile e responsive, chiudibile dal pulsante, cliccando fuori o con Esc.
+- Cache Service Worker aggiornata a `gpl-v2-16-0`.
+
 # CHANGELOG — GPL Autostrada Sandero
+
+## v2.17.0 — Verifica MIMIT e gestione prezzi manuali (10 dicembre 2026)
+- Abbinamento MIMIT più prudente: nome normalizzato, autostrada obbligatoriamente coincidente e controllo delle progressive quando disponibili; introdotti alias limitati per San Nicola e Monte di Quiesa.
+- Duplicati della stessa pompa fisica raggruppati solo quando nome, ramo, coordinate e km sono coerenti; gli ID originari restano disponibili per abbinamenti futuri.
+- Scelta del prezzo GPL: se esiste una modalità comunicata negli ultimi 30 giorni, le modalità più vecchie non vengono preferite; quando tutte sono datate si mostra la più recente con avviso.
+- Prezzi MIMIT oltre 7 giorni segnalati; oltre 30 giorni esclusi da BEST e Piano fino a conferma o modifica personale.
+- In Aree da verificare, i pulsanti Conferma prezzo e Modifica manualmente funzionano anche per le aree non posizionate. La modifica apre un editor dedicato, salva il prezzo come personale e lo protegge dalle importazioni successive; la conferma riduce le segnalazioni ripetute di aree MIMIT non abbinate.
+- Corretti i riferimenti `dataset` dei pulsanti Modifica manualmente: il click apriva il dialogo senza passare l’ID/chiave corretti. Collegato anche il pulsante Annulla in fondo al dialog.
+- Il report MIMIT conteggia separatamente le aree senza abbinamento già verificate manualmente; il parser conserva esempi delle righe anagrafiche/prezzi anomale.
+- Secondo aggiornamento automatico spostato alle 10:00 Europe/Rome; GitHub Actions aggiornate a runtime Node.js 24.
+- Cache Service Worker aggiornata a `gpl-v2-17-0`.
 
 ## v2.15.4 — Resoconto MIMIT per direzione (10 dicembre 2026)
 - Il risultato dell'aggiornamento MIMIT è suddiviso in Genova → Napoli e Napoli → Genova, con contatori separati per prezzi aggiornati, prezzi personali sovrascritti su autorizzazione, prezzi personali diversi conservati, prezzi personali coincidenti, importazioni più recenti mantenute e aree senza corrispondenza certa.

@@ -1,4 +1,14 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.15.4)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.17.0)
+
+## v2.16.0 — Identità grafica e scheda Informazioni
+
+- Nuova icona personalizzata ispirata all’identità geometrica Dacia, con goccia GPL e strada; generate versioni 192, 512, maskable e Apple Touch 180.
+- Icona visibile anche nell’intestazione dell’app; favicon e manifest PWA aggiornati.
+- Aggiunto il pulsante circolare **ⓘ** in alto a destra, che apre una finestra compatta di sola consultazione.
+- La scheda Informazioni mostra versione, dati Sandero e serbatoio STAKO, consumi configurati, riserva, progressive delle tratte, fonti/prezzi presenti e stato Firebase. I dati dinamici sono letti dallo stato corrente dell’app.
+- Dialog responsive per smartphone, con chiusura tramite pulsante, tocco sullo sfondo o tasto Esc.
+- Cache Service Worker aggiornata a `gpl-v2-16-0`.
+
 
 ## v2.15.4 — Resoconto MIMIT per direzione
 Dopo un aggiornamento MIMIT, il messaggio di esito mostra due sezioni distinte — Genova → Napoli e Napoli → Genova — e un totale generale. Per ciascuna direzione separa prezzi GPL aggiornati, prezzi personali sovrascritti con autorizzazione, prezzi personali diversi conservati, prezzi personali coincidenti, importazioni più recenti mantenute e aree senza corrispondenza certa. Le eventuali aree per cui non è possibile determinare la direzione sono elencate a parte e restano incluse nel totale generale, senza attribuzione arbitraria. La modifica riguarda esclusivamente la visualizzazione del resoconto: non cambia gli abbinamenti MIMIT, le priorità dei prezzi o la sincronizzazione.
@@ -31,11 +41,11 @@ PWA compatta e ottimizzata per smartphone per pianificare le soste GPL sulla tra
 - La data dello snapshot (ore 08:00 della data `Estrazione`) è distinta dalla data/ora di comunicazione del gestore e dall'ora in cui GitHub ha elaborato il file. I prezzi personali mantengono sempre la priorità.
 - La media di tratta e lo storico prezzi includono anche MIMIT, ma ogni fonte viene confrontata soltanto con rilevazioni della stessa fonte.
 - L'app controlla i prezzi all'apertura/ritorno in primo piano e quando torna la connessione; il pulsante manuale resta disponibile.
-- GitHub Actions tenta l'aggiornamento alle **06:20** (pre-partenza) e alle **09:25** (secondo tentativo), ora italiana `Europe/Rome`, più l'avvio manuale da GitHub Actions.
+- GitHub Actions tenta l'aggiornamento alle **06:20** (pre-partenza) e alle **10:00** (secondo tentativo), ora italiana `Europe/Rome`, più l'avvio manuale da GitHub Actions.
 
 ### Partenze alle 07:00–08:00: cosa aspettarsi
 
-Il tentativo delle 06:20 pubblica nell'app **l'ultimo file MIMIT già disponibile in quel momento**. Non può anticipare la pubblicazione ministeriale. Il MIMIT specifica che il dataset quotidiano contiene i prezzi in vigore alle 08:00 del giorno indicato in `Estrazione` e che la pubblicazione giornaliera riporta i dati del giorno precedente alla pubblicazione. Di conseguenza, prima del nuovo rilascio mattutino lo snapshot disponibile può essere più vecchio di un solo giorno di calendario: l'app mostra sempre la data esatta e segnala gli snapshot datati. La seconda esecuzione delle 09:25 prova a prendere il rilascio più recente, se è già stato pubblicato. Orari e pubblicazione non sono garantiti al minuto; GitHub può ritardare o saltare un evento pianificato in periodi di carico elevato.
+Il tentativo delle 06:20 pubblica nell'app **l'ultimo file MIMIT già disponibile in quel momento**. Non può anticipare la pubblicazione ministeriale. Il MIMIT specifica che il dataset quotidiano contiene i prezzi in vigore alle 08:00 del giorno indicato in `Estrazione` e che la pubblicazione giornaliera riporta i dati del giorno precedente alla pubblicazione. Di conseguenza, prima del nuovo rilascio mattutino lo snapshot disponibile può essere più vecchio di un solo giorno di calendario: l'app mostra sempre la data esatta e segnala gli snapshot datati. La seconda esecuzione delle 10:00 prova a prendere il rilascio più recente, se è già stato pubblicato. Orari e pubblicazione non sono garantiti al minuto; GitHub può ritardare o saltare un evento pianificato in periodi di carico elevato.
 
 Per una partenza mattutina, apri l'app con connessione prima di partire e controlla la data visualizzata nella scheda Prezzi. Se il dato non è abbastanza recente per te, puoi integrare/confermare manualmente il prezzo da Autostrade.it o Prezzi Benzina: il prezzo personale resta prioritario.
 
@@ -49,7 +59,7 @@ Dopo aver caricato il pacchetto sul ramo predefinito (`main`):
 3. Attendi che il lavoro termini con esito verde. Se tutto è valido, viene creato/aggiornato `prezzi.json`.
 4. Apri la scheda Prezzi dell'app: controlla la data `Estrazione`, la data di elaborazione e il numero di aree aggiornate/non abbinate.
 
-Il `prezzi.json` incluso nel pacchetto è intenzionalmente vuoto: non contiene prezzi inventati. Fino alla prima esecuzione riuscita restano utilizzabili i prezzi già presenti nell'app e quelli inseriti manualmente. Il workflow richiede che GitHub Actions sia attivo e che le autorizzazioni del repository consentano `contents: write` al `GITHUB_TOKEN`.
+Il file `prezzi.json` viene creato o aggiornato dal workflow. Nei pacchetti di aggiornamento successivi non viene incluso, così il caricamento dei file dell'app non può cancellare l'ultimo archivio MIMIT già pubblicato. Il workflow richiede che GitHub Actions sia attivo e che le autorizzazioni del repository consentano `contents: write` al `GITHUB_TOKEN`.
 
 ## Importazione essenziale Autostrade.it
 
@@ -146,3 +156,18 @@ Per direzione mostra media GPL e relativo costo comparativo su 50 L, prezzo mini
 Il riepilogo resta una vista compatta. La scheda Piano continua a determinare le soste effettivamente consigliabili in base ad autonomia, margine di sicurezza e chiusure all'orario di arrivo.
 
 Nota prestazioni: la benzina di supporto è contabilizzata cumulativamente in blocchi da 5 km; ogni tratta che richiede benzina viene arrotondata per eccesso nello stato del calcolo. È prudenziale e può richiedere qualche km di autonomia disponibile in più rispetto al consumo teorico. In un benchmark locale su Node desktop, con 40 aree e 300 km di autonomia benzina, una singola esecuzione del DP è passata da circa 3,45 s (v2.11.1) a circa 0,90 s (v2.12.0). Il confronto completo delle due strategie esegue due calcoli; i tempi effettivi dipendono dal dispositivo e dal numero di aree.
+
+
+## Prezzi MIMIT: abbinamenti e conferma manuale (v2.17.0)
+
+- Gli abbinamenti automatici richiedono nome normalizzato e autostrada coincidente; se sono presenti più record vengono verificati anche progressiva chilometrica e posizione. Varianti note come `S.NICOLA` e `MONTE DI QUIESA` sono normalizzate.
+- Duplicati fisici MIMIT vengono raggruppati solo se nome, autostrada, coordinate e km descrivono lo stesso impianto; si conservano tutti gli ID originari e la comunicazione più recente per ciascuna modalità.
+- Quando è disponibile almeno un prezzo GPL comunicato negli ultimi 30 giorni, le modalità più vecchie non determinano il prezzo selezionato. Se tutte le modalità sono datate, resta visibile la più recente ma viene segnalata.
+- Una comunicazione MIMIT oltre 7 giorni è segnalata; oltre 30 giorni il prezzo automatico è escluso da BEST e Piano finché non viene confermato o aggiornato personalmente.
+- In **Aree da verificare** i comandi **Conferma prezzo** e **Modifica manualmente** sono disponibili anche per le aree ancora da posizionare: la conferma manuale evita che la stessa mancata corrispondenza MIMIT venga riproposta ad ogni aggiornamento.
+- I prezzi personali mantengono la priorità e lo storico; un successivo aggiornamento importato può sostituirli solo dopo esplicita autorizzazione.
+- Il parser MIMIT conserva esempi delle righe anagrafiche anomale nel report tecnico; le righe non interpretabili non vengono abbinate per supposizione.
+- Workflow aggiornato a Node.js 24 e secondo tentativo pianificato alle 10:00 (Europe/Rome).
+
+
+**Nota per gli aggiornamenti GitHub:** il pacchetto ZIP non contiene `prezzi.json` intenzionalmente. Quando carichi i file, non eliminare né sostituire il `prezzi.json` già presente nel repository: è l’archivio aggiornato creato dal workflow MIMIT.

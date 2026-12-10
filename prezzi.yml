@@ -8,7 +8,7 @@ on:
       timezone: 'Europe/Rome'
     # Secondo tentativo dopo le 08:00: acquisisce il nuovo file se il MIMIT lo ha già pubblicato;
     # altrimenti mantiene l'ultima estrazione disponibile.
-    - cron: '25 9 * * *'
+    - cron: '0 10 * * *'
       timezone: 'Europe/Rome'
   workflow_dispatch:
 
@@ -24,10 +24,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
+          package-manager-cache: false
       - name: Verifica codice e parser MIMIT
         run: |
           node --check app.js

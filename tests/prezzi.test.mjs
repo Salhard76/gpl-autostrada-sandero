@@ -6,7 +6,8 @@ import {
   parseItalianTimestamp,
   parseSnapshotTimestamp,
   dateInRome,
-  buildMimitPrices
+  buildMimitPrices,
+  collapseDuplicatePhysicalStations
 } from '../scripts/prezzi.mjs';
 
 const registry = `Estrazione del 2026-12-10
@@ -72,3 +73,48 @@ test('non include prezzi fuori intervallo o carburanti diversi dal GPL', () => {
   assert.equal(data.impianti.length, 0);
   assert.equal(data.statistiche.prezziScartati, 1);
 });
+
+
+test('accorpa duplicati della stessa pompa fisica e conserva tutti gli ID', () => {
+  const snapshot = parseSnapshotTimestamp('2026-12-09');
+  const plants = [
+    { id: '3574', nome: 'ARNO EST', indirizzo: 'Autostrada A1, Km. 331, dir. nord', autostrada: 'A1', latitudine: 43.5834743, longitudine: 11.5215334, gpl: 0.886, mode: 'servito', communicatedAt: parseItalianTimestamp('28/11/2026 21:39:49'), prices: { servito: { gpl: 0.886, communicatedAt: parseItalianTimestamp('28/11/2026 21:39:49'), communicatedAtText: '28/11/2026 21:39:49' } } },
+    { id: '63945', nome: 'ARNO EST', indirizzo: 'Autostrada A1, direzione nord', autostrada: 'A1', latitudine: 43.583515, longitudine: 11.521482, gpl: 0.840, mode: 'servito', communicatedAt: parseItalianTimestamp('07/12/2026 21:43:27'), prices: { servito: { gpl: 0.840, communicatedAt: parseItalianTimestamp('07/12/2026 21:43:27'), communicatedAtText: '07/12/2026 21:43:27' } } }
+  ];
+  const merged = collapseDuplicatePhysicalStations(plants, snapshot);
+  assert.equal(merged.length, 1);
+  assert.deepEqual(merged[0].ids.sort(), ['3574', '63945']);
+  assert.equal(merged[0].duplicateCount, 2);
+  assert.equal(merged[0].gpl, 0.840);
+});
+
+test('non accorpa impianti con lo stesso nome ma in posizioni diverse', () => {
+  const snapshot = parseSnapshotTimestamp('2026-12-09');
+  const base = { nome: 'AREA EST', autostrada: 'A1', indirizzo: 'Autostrada A1 Km. 100', gpl: 0.899, mode: 'servito', communicatedAt: snapshot, prices: { servito: { gpl: 0.899, communicatedAt: snapshot } } };
+  const merged = collapseDuplicatePhysicalStations([
+    { ...base, id: '1', latitudine: 44.1, longitudine: 10.1 },
+    { ...base, id: '2', latitudine: 44.8, longitudine: 10.8 }
+  ], snapshot);
+  assert.equal(merged.length, 2);
+});
+
+test('una modalità molto vecchia non prevale su una modalità recente anche se costa meno', () => {
+  const data = `Estrazione del 2026-12-09\nidImpianto|descCarburante|prezzo|isSelf|dtComu\n1001|GPL|0.799|1|01/11/2026 08:00:00\n1001|GPL|0.899|0|08/12/2026 08:00:00\n`;
+  const result = buildMimitPrices(registry.replace('2026-12-10','2026-12-09'), data, '2026-12-10T09:00:00+01:00');
+  assert.equal(result.impianti.length, 1);
+  assert.equal(result.impianti[0].gpl, 0.899);
+  assert.equal(result.impianti[0].mode, 'servito');
+  assert.equal(result.impianti[0].prices.self.gpl, 0.799, 'il dato vecchio resta visibile per tracciabilità');
+});
+
+test('il report MIMIT conserva esempi delle righe anagrafiche anomale', () => {
+  const registryWithBadRow = registry + '9999|riga|incompleta\n';
+  const data = buildMimitPrices(registryWithBadRow, prices, '2026-12-10T09:25:00+01:00');
+  assert.equal(data.statistiche.righeCSVAnomaleAnagrafica, 1);
+  assert.deepEqual(data.statistiche.righeCSVAnomaleAnagraficaEsempi, [4]);
+});
+
+
+
+
+

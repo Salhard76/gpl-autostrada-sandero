@@ -150,9 +150,9 @@ test('resoconto MIMIT somma i contatori delle due tratte e mantiene separato il 
   const ctx = context();
   vm.runInContext(section('function emptyMimitCounters()', 'async function syncMimit(manual)'), ctx);
   const report = {
-    GN: { updated: 2, updatedPending: 1, overwritten: 1, kept: 3, samePersonal: 4, newer: 5, missing: ['Arno Est'] },
-    NG: { updated: 6, updatedPending: 0, overwritten: 2, kept: 1, samePersonal: 2, newer: 3, missing: ['San Nicola Est'] },
-    unknown: { updated: 1, updatedPending: 0, overwritten: 0, kept: 0, samePersonal: 0, newer: 0, missing: ['Area senza direzione'] }
+    GN: { updated: 2, updatedPending: 1, overwritten: 1, kept: 3, samePersonal: 4, newer: 5, manuallyHandled: 2, missing: ['Arno Est'] },
+    NG: { updated: 6, updatedPending: 0, overwritten: 2, kept: 1, samePersonal: 2, newer: 3, manuallyHandled: 1, missing: ['San Nicola Est'] },
+    unknown: { updated: 1, updatedPending: 0, overwritten: 0, kept: 0, samePersonal: 0, newer: 0, manuallyHandled: 0, missing: ['Area senza direzione'] }
   };
   const total = ctx.aggregateMimitCounters(report);
   assert.equal(total.updated, 9);
@@ -161,6 +161,7 @@ test('resoconto MIMIT somma i contatori delle due tratte e mantiene separato il 
   assert.equal(total.kept, 4);
   assert.equal(total.samePersonal, 6);
   assert.equal(total.newer, 8);
+  assert.equal(total.manuallyHandled, 3);
   assert.deepEqual(Array.from(total.missing), [
     'Genova → Napoli: Arno Est',
     'Napoli → Genova: San Nicola Est',
@@ -185,4 +186,83 @@ test('resoconto MIMIT mostra separatamente le sei voci per tratta e le aree non 
   assert.match(html, /2/);
   assert.match(html, /Arno Est, Area Riviera/);
   assert.match(html, /1 aggiornamenti riguardano aree ancora da posizionare/);
+});
+
+
+test('alias MIMIT riconosce San Nicola e Monte di Quiesa solo sullo stesso ramo', () => {
+  const ctx = context();
+  vm.runInContext(section("const MIMIT_SOURCE=", 'function mimitPriceAgeDays'), ctx);
+  const san = ctx.mimitMatch({ name: 'San Nicola Est', ramo: 'A1', km: 737.2 }, [
+    { id: '3666', nome: 'S.NICOLA EST', autostrada: 'A1', indirizzo: 'Autostrada A1 Km. 737', gpl: 0.943 }
+  ]);
+  const quiesa = ctx.mimitMatch({ name: 'Monte Quiesa Nord', ramo: 'A11', km: 73.3 }, [
+    { id: '3823', nome: 'MONTE DI QUIESA NORD', autostrada: 'A11', indirizzo: 'Autostrada A11 Km. 73.289', gpl: 0.969 }
+  ]);
+  const wrongRoad = ctx.mimitMatch({ name: 'San Nicola Est', ramo: 'A12', km: 737.2 }, [
+    { id: '3666', nome: 'S.NICOLA EST', autostrada: 'A1', indirizzo: 'Autostrada A1 Km. 737', gpl: 0.943 }
+  ]);
+  assert.equal(san.id, '3666');
+  assert.equal(quiesa.id, '3823');
+  assert.equal(wrongRoad, null);
+});
+
+test('MIMIT sceglie la comunicazione più recente fra duplicati della stessa pompa', () => {
+  const ctx = context();
+  vm.runInContext(section("const MIMIT_SOURCE=", 'function mimitPriceAgeDays'), ctx);
+  const match = ctx.mimitMatch({ name: 'Arno Est', ramo: 'A1', km: 331 }, [
+    { id: 'old', nome: 'ARNO EST', autostrada: 'A1', indirizzo: 'Autostrada A1 Km. 331', latitudine: 43.5834743, longitudine: 11.5215334, gpl: 0.886, communicatedAt: 100 },
+    { id: 'new', nome: 'ARNO EST', autostrada: 'A1', indirizzo: 'Autostrada A1 direzione nord', latitudine: 43.583515, longitudine: 11.521482, gpl: 0.840, communicatedAt: 200 }
+  ]);
+  assert.equal(match.id, 'new');
+});
+
+test('una modifica manuale salva il prezzo personale anche per un’area senza posizione e riduce i richiami MIMIT', () => {
+  const ctx = context();
+  vm.runInContext(section('function clearMimitReview(item)', '/* ---------- prezzi automatici MIMIT'), ctx);
+  const pending = { name: 'Serravalle Sud', dir: 'GN', ramo: 'A11', km: 35.5, d: null, gpl: 0.969, ts: 10, src: 'Autostrade.it', priceOwner: 'imported', importIssues: ['MIMIT: nessuna corrispondenza certa per nome, autostrada e posizione'], issues: [] };
+  const saved = ctx.setPersonalPrice(pending, 0.949, 500, 'modifica manuale');
+  assert.equal(saved, true);
+  assert.equal(pending.gpl, 0.949);
+  assert.equal(pending.priceOwner, 'user');
+  assert.equal(pending.mimitSkipConfirmed, true);
+  assert.equal(pending.mimitNeedsReview, false);
+  assert.equal(pending.importIssues.length, 0);
+});
+
+test('confermare il prezzo proposto lo protegge come prezzo personale', () => {
+  const ctx = context();
+  vm.runInContext(section('function clearMimitReview(item)', 'function overwritePrompt'), ctx);
+  const station = { name: 'San Nicola Est', gpl: 0.943, ts: 10, src: 'MIMIT Osservaprezzi', priceOwner: 'imported', importIssues: ['MIMIT: nessuna corrispondenza certa per nome, autostrada e posizione'] };
+  assert.equal(ctx.confirmPriceForStation(station), true);
+  assert.equal(station.priceOwner, 'user');
+  assert.equal(station.priceConfirmed, true);
+  assert.equal(station.mimitSkipConfirmed, true);
+  assert.equal(station.mimitNeedsReview, false);
+});
+
+test('l’editor prezzi ha i comandi salva e annulla e viene aperto dai pulsanti di Aree', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="priceEditDialog"/);
+  assert.match(html, /id="priceEditCancelBottom"/);
+  assert.match(app, /\$\('#priceEditCancelBottom'\)\?\.addEventListener\('click',closePriceEditor\)/);
+  assert.match(app, /data-edit-pending-price/);
+  assert.match(app, /data-edit-station-price/);
+  assert.match(app, /editStation\.dataset\.editStationPrice/);
+  assert.match(app, /editPending\.dataset\.editPendingPrice/);
+  assert.match(app, /function saveEditedPrice\(\)/);
+});
+
+
+
+
+
+
+
+
+test('la chiave delle aree pendenti consente di riaprire l’editor prezzo', () => {
+  const pending = { name: 'Serravalle Sud', dir: 'GN', ramo: 'A11', km: 35.5 };
+  const ctx = context({ S: { ign: [{ ...pending, key: 'chiave-salvata' }] }, pendingAreaKey: item => `${item.name}|${item.dir}|${item.ramo}|${item.km}` });
+  vm.runInContext(section('function findPendingPriceTarget(key)', 'function openPriceEditor'), ctx);
+  assert.equal(ctx.findPendingPriceTarget('chiave-salvata').name, 'Serravalle Sud');
+  assert.equal(ctx.findPendingPriceTarget('Serravalle Sud|GN|A11|35.5').name, 'Serravalle Sud');
 });
