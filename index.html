@@ -26,6 +26,7 @@ details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}details
 @media(max-height:760px) and (max-width:430px){header{padding-bottom:5px}.sign .big{font-size:23px}.drive-stats{margin:5px 0}.map-link{padding:8px}.drive-card small{line-height:1.3}}
 @media(max-width:360px){.drive-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.drive-stats>div:last-child{grid-column:1/-1}}
 
+.issue-head{display:flex;align-items:flex-start;justify-content:space-between;gap:7px;flex-wrap:wrap}.price-status{display:inline-block;border-radius:6px;padding:3px 6px;font-size:9px;font-weight:800;line-height:1.2;white-space:nowrap}.status-ok{background:#e3f4e9;color:#08613b}.status-source{background:#e8efff;color:#294c91}.status-info{background:#fff0d9;color:#875000}.candidate-price{display:block;width:fit-content;margin-top:4px;padding:4px 6px;border-radius:6px;background:#fff0d9;color:#875000;font-size:10px}.issue-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}.issue-actions button{min-height:34px;padding:6px 9px;font-size:12px}.issue-actions .confirm-price{border-color:var(--green);color:var(--green);font-weight:750}.closure-compact{display:block;margin-top:3px;padding:3px 6px;border-radius:5px;background:var(--soft);font-size:10px;color:var(--muted)}
 .sum-intro{margin:8px 0;color:var(--muted);font-size:12px;line-height:1.4}
 .sum-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
 .sum-kpi{background:var(--soft);border-radius:9px;padding:8px;min-width:0}
@@ -64,7 +65,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 </style>
 </head>
 <body>
-<header><div class="head"><div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div><small>v2.15.1</small></div></header>
+<header><div class="head"><div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div><small>v2.15.3</small></div></header>
 <main>
 <section id="t-piano" class="tab">
  <div class="card">
@@ -87,7 +88,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 <section id="t-prezzi" class="tab" hidden>
  <div class="card">
   <h3>Prezzi automatici</h3>
-  <small>Prezzi GPL MIMIT: il file quotidiano riporta i prezzi in vigore alle 08:00 della data indicata in Estrazione; il Ministero precisa che il file viene pubblicato il giorno successivo. Se parti alle 07:00–08:00, l’app usa l’ultimo snapshot già pubblicato, che può quindi essere più vecchio di un giorno. La data esatta, la modalità self/servito e l’ultima comunicazione del gestore sono mostrate nel dettaglio. I prezzi inseriti da te non vengono mai sovrascritti.</small>
+  <small>Prezzi GPL MIMIT: il file quotidiano riporta i prezzi in vigore alle 08:00 della data indicata in Estrazione; il Ministero precisa che il file viene pubblicato il giorno successivo. Se parti alle 07:00–08:00, l’app usa l’ultimo snapshot già pubblicato, che può quindi essere più vecchio di un giorno. La data esatta, la modalità self/servito e l’ultima comunicazione del gestore sono mostrate nel dettaglio. I prezzi inseriti o confermati da te sono protetti. Quando premi Aggiorna prezzi, se una nuova rilevazione li riguarda, puoi scegliere se mantenerli o sovrascriverli anche se più recenti.</small>
   <button class="pri" id="auto">Aggiorna prezzi</button><div id="autor" aria-live="polite"></div>
  </div>
  <div class="card">
@@ -107,7 +108,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
    <label class="full">Fonte del prezzo<select id="asrc"><option value="Prezzi Benzina">Prezzi Benzina</option><option value="Autostrade.it">Autostrade.it</option><option value="manuale">Inserimento manuale</option></select></label>
   </div><button class="pri" id="addarea">Salva area e prezzo</button><div id="addr"></div>
  </details>
- <details class="card"><summary>Aree da verificare <span class="summary-note">prezzo GPL o chiusure</span></summary><div id="ign"></div></details>
+ <details class="card"><summary>Aree da verificare <span class="summary-note">prezzo · conferma · chiusure</span></summary><div id="ign"></div></details>
 </section>
 <section id="t-reg" class="tab" hidden>
  <div class="card">

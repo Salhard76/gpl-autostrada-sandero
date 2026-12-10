@@ -1,5 +1,22 @@
 # CHANGELOG — GPL Autostrada Sandero
 
+## v2.15.3 — Sovrascrittura consapevole e conferma prezzi (10 dicembre 2026)
+- Il comando manuale di aggiornamento MIMIT e l'importazione Autostrade/Prezzi Benzina chiedono conferma solo se il nuovo prezzo GPL differisce da un prezzo inserito o confermato dall'utente; la decisione prevale sulla data dei due dati.
+- Prezzi identici non fanno perdere la proprietà personale e non generano una richiesta inutile. Se il prezzo personale viene mantenuto, la rilevazione in arrivo è conservata e mostrata come proposta non applicata; se la sostituzione viene autorizzata, il valore personale precedente resta nello storico.
+- Protezione, richiesta di conferma e possibilità di sovrascrittura estese anche alle aree non ancora posizionate; MIMIT può aggiornare i prezzi delle aree pendenti.
+- In “Aree da verificare” compaiono anche le aree base modificate manualmente; le etichette distinguono inserito da te, confermato da te, MIMIT, Autostrade, PB e prezzo sovrascritto.
+- Chiusure raggruppate per fascia oraria e mese, in formato compatto. Il trend personale non mescola più prezzi pagati e prezzi di listino confermati.
+- Aggiunti test per prezzi uguali/diversi, sovrascrittura autorizzata, protezione delle aree pendenti e raggruppamento delle chiusure. Cache Service Worker `gpl-v2-15-3`.
+
+## v2.15.2 — Conferma e sovrascrittura controllata dei prezzi
+
+- Quando un aggiornamento MIMIT o un'importazione Autostrade/Prezzi Benzina incontra prezzi già inseriti o confermati personalmente, l'app chiede se mantenerli oppure sovrascriverli con la nuova rilevazione, anche quando il dato personale è più recente. Gli aggiornamenti automatici programmati continuano invece a rispettare la priorità dei prezzi personali senza mostrare finestre di conferma.
+- La scelta di sovrascrittura viene applicata anche alle aree da completare successivamente; lo storico conserva la precedente rilevazione personale.
+- In “Aree da verificare” sono distinti i prezzi automatici, Autostrade, PB, quelli inseriti manualmente e quelli confermati esplicitamente con “Conferma prezzo”.
+- Il pulsante “Conferma prezzo” blocca il valore corrente come prezzo personale; le successive importazioni lo rispettano fino a una nuova autorizzazione esplicita a sovrascriverlo.
+- Le chiusure sono visualizzate in forma compatta (data e fascia oraria), senza ripetere il testo lungo dell'avviso Autostrade. Le note non interpretabili restano segnalate per verifica.
+- Cache Service Worker aggiornata a `gpl-v2-15-2`.
+
 ## v2.15.1 — Pacchetto consolidato (10 dicembre 2026)
 - Integrata la semplificazione di installazione della 2.14.1 senza ripristinare il vecchio parser MIMIT: resta il motore robusto e testato della 2.15.0.
 - ZIP con file direttamente nella radice, senza cartella contenitore.

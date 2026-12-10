@@ -1,4 +1,22 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.15.0)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.15.3)
+
+## v2.15.3 — Sovrascrittura consapevole, conferma prezzi e chiusure compatte
+
+- Quando premi **Aggiorna prezzi** o importi manualmente una lista Autostrade/Prezzi Benzina, l'app conta i soli prezzi in arrivo che differiscono da quelli inseriti o confermati personalmente. Se ci sono conflitti chiede se sostituirli, senza considerare quale dei due dati sia più recente. Prezzi uguali non richiedono conferma e restano di proprietà dell'utente.
+- Se scegli di mantenere il prezzo personale, la nuova rilevazione resta visibile come proposta non applicata, con fonte e data; se autorizzi la sostituzione, il valore personale precedente viene conservato nello storico.
+- La stessa protezione e la stessa richiesta di conferma si applicano alle aree ancora da posizionare. Anche l'aggiornamento MIMIT può valorizzare queste aree senza perdere eventuali prezzi personali.
+- In **Aree da verificare** le etichette distinguono `INSERITO DA TE`, `CONFERMATO DA TE`, `AUTOMATICO · MIMIT`, `AUTOSTRADE`, `PB · PREZZI BENZINA` e `SOVRASCRITTO`. Le aree base modificate manualmente compaiono anch'esse nell'elenco; il badge conserva la provenienza quando è riconoscibile.
+- Il pulsante **Conferma prezzo** promuove il prezzo importato corrente a prezzo personale protetto. L'azione è disponibile anche per le aree in attesa di posizionamento.
+- Le chiusure con la stessa fascia oraria vengono raggruppate per data, ad esempio `10–11, 14–15/12 · 21–06`; le fasce differenti restano separate.
+- Il trend di un prezzo personale confronta soltanto osservazioni della stessa origine, evitando di mescolare listini confermati e prezzi effettivamente pagati.
+- Aggiunti test specifici per sovrascrittura, protezione dei prezzi personali, aree pendenti e compattezza delle chiusure. Cache Service Worker `gpl-v2-15-3`.
+
+## v2.15.2 — Gestione dei prezzi personali e verifiche
+
+Quando premi **Aggiorna prezzi** e la nuova rilevazione MIMIT trova un prezzo che hai inserito o confermato personalmente, l'app chiede se vuoi sovrascriverlo. La scelta vale indipendentemente dalla data del tuo prezzo. La stessa domanda compare quando importi una lista Autostrade.it o Prezzi Benzina che entra in conflitto con un tuo prezzo. Se scegli di mantenere il tuo dato, resta prioritario; se autorizzi la sovrascrittura, viene conservato anche il precedente valore nello storico. Le sincronizzazioni automatiche in background non chiedono conferma e non sovrascrivono i prezzi personali.
+
+Nella sezione **Aree da verificare** ogni prezzo mostra la propria provenienza: automatico MIMIT, Autostrade, PB, inserito manualmente o confermato da te. Per un prezzo importato che ritieni corretto puoi premere **Conferma prezzo**: da quel momento viene trattato come tuo prezzo personale e le successive importazioni non lo sostituiscono senza una nuova autorizzazione. Le aree senza prezzo mantengono l'azione per inserirlo manualmente. Le chiusure sono riassunte con data e fascia oraria, mentre le segnalazioni non interpretabili restano evidenziate.
+
 
 PWA compatta e ottimizzata per smartphone per pianificare le soste GPL sulla tratta Genova ⇄ Napoli. Mantiene Firebase/Google Sign-In e la sincronizzazione privata PC ↔ telefono.
 
