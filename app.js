@@ -145,7 +145,16 @@ const eu=n=>(Number(n)||0).toFixed(2).replace('.',',')+' €',p3=n=>(Number(n)||
  avg=a=>{a=a.filter(x=>Number(x.gpl)>0);return a.length?a.reduce((s,x)=>s+x.gpl,0)/a.length:.9};
 const depT=()=>+new Date($('#idt').value||Date.now()),eta=(s,dep,priorStops=0)=>new Date(dep+(s.d/Math.max(1,S.set.v))*36e5+priorStops*STOP_MIN*6e4);
 const costOf=x=>Number.isFinite(+x.total)?+x.total:(+x.L||0)*(+x.p||0);
-function age(x){if(!(x.gpl>0))return 'prezzo non inserito';if(!x.ts)return 'data non verificata';const d=(Date.now()-x.ts)/DAY;return(d<1?'oggi':Math.round(d)+' g fa')+' · '+(x.src||'fonte non indicata')}
+function age(x){
+ if(!(x.gpl>0))return 'prezzo non inserito';
+ if(x.src==='MIMIT Osservaprezzi'){
+  const snapshot=x.mimitSnapshotDate||'',snapshotLabel=snapshot?new Date(snapshot+'T12:00:00').toLocaleDateString('it-IT'):'data snapshot non indicata';
+  const mode=x.priceMode?` · ${x.priceMode}`:'';
+  const communicated=Number(x.mimitCommunicatedAt)>0?` · comunicato ${new Date(x.mimitCommunicatedAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'})}`:'';
+  return `MIMIT · rilevazione ${snapshotLabel} ore 08:00${mode}${communicated}`;
+ }
+ if(!x.ts)return 'data non verificata';const d=(Date.now()-x.ts)/DAY;return(d<1?'oggi':Math.round(d)+' g fa')+' · '+(x.src||'fonte non indicata')
+}
 function priceOK(p){return Number.isFinite(+p)&&+p>=.3&&+p<=3}
 function workbookAreaKey(x){
  const name=String(x?.name||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\([^)]*\)/g,'').replace(/[^a-z0-9]/g,'');
@@ -164,14 +173,19 @@ function applyWorkbookMetadata(station,source=null){
  else if(isPrezziBenzinaArea(station))station.sourceTag='PB';
  return station;
 }
-function recordPriceObservation(station,price,ts,source,owner='imported'){
+function recordPriceObservation(station,price,ts,source,owner='imported',metadata={}){
  if(!station||!priceOK(price))return;
  if(!Array.isArray(station.priceHistory))station.priceHistory=[];
  const entry={price:+Number(price).toFixed(3),ts:Number(ts)||Date.now(),source:String(source||'fonte non indicata'),owner:owner==='user'?'user':'imported'};
+ if(metadata&&typeof metadata==='object'){
+  if(metadata.mode)entry.mode=String(metadata.mode);
+  if(metadata.snapshotDate)entry.snapshotDate=String(metadata.snapshotDate);
+  if(Number(metadata.communicatedAt)>0)entry.communicatedAt=Number(metadata.communicatedAt);
+ }
  const last=station.priceHistory[station.priceHistory.length-1];
- if(last&&last.owner===entry.owner&&last.source===entry.source&&Math.abs(Number(last.price)-entry.price)<.0005&&Number(last.ts)===entry.ts)return;
+ if(last&&last.owner===entry.owner&&last.source===entry.source&&Math.abs(Number(last.price)-entry.price)<.0005&&Number(last.ts)===entry.ts){Object.assign(last,entry);return;}
  station.priceHistory.push(entry);
- station.priceHistory=station.priceHistory.slice(-20);
+ station.priceHistory=station.priceHistory.slice(-30);
 }
 function stationPriceTrend(station){
  const history=Array.isArray(station?.priceHistory)?station.priceHistory.filter(x=>priceOK(x.price)&&Number.isFinite(Number(x.ts))).sort((a,b)=>Number(a.ts)-Number(b.ts)):[];
@@ -179,74 +193,125 @@ function stationPriceTrend(station){
  // importati, oppure prezzi realmente pagati/inseriti dall'utente con prezzi utente.
  // Non mescoliamo un prezzo pagato al distributore con un listino Autostrade.
  const owner=station?.priceOwner==='user'?'user':'imported';
- const series=history.filter(x=>(x.owner==='user'?'user':'imported')===owner);
+ const currentSource=owner==='imported'?String(station?.src||''):'';
+ const series=history.filter(x=>(x.owner==='user'?'user':'imported')===owner&&(owner==='user'||!currentSource||String(x.source||'')===currentSource));
  if(series.length<2)return null;
  const previous=series[series.length-2],current=series[series.length-1],delta=Number(current.price)-Number(previous.price);
  return{delta,previous:Number(previous.price),current:Number(current.price),at:Number(current.ts),source:current.source||'',owner};
 }
 function directionalImportedMeanTrend(positioned){
- const groups=new Map();
+ // Non mischiamo fonti diverse: ogni serie confronta MIMIT con MIMIT,
+ // Autostrade con Autostrade o Prezzi Benzina con Prezzi Benzina.
+ const sources=new Map();
  for(const station of positioned){
   const stationKey=String(station.id??workbookAreaKey(station));
   for(const item of Array.isArray(station.priceHistory)?station.priceHistory:[]){
-   if(item?.owner!=='imported'||!['Autostrade.it','Prezzi Benzina'].includes(String(item.source||''))||!priceOK(item.price))continue;
+   const source=String(item?.source||'');
+   if(item?.owner!=='imported'||!['MIMIT Osservaprezzi','Autostrade.it','Prezzi Benzina'].includes(source)||!priceOK(item.price))continue;
    const ts=Number(item.ts);if(!Number.isFinite(ts)||ts<=0)continue;
-   if(!groups.has(ts))groups.set(ts,new Map());
-   groups.get(ts).set(stationKey,Number(item.price));
+   if(!sources.has(source))sources.set(source,new Map());
+   const rounds=sources.get(source);if(!rounds.has(ts))rounds.set(ts,new Map());
+   rounds.get(ts).set(stationKey,Number(item.price));
   }
  }
- // Consideriamo solo importazioni sufficientemente complete: una correzione
- // manuale isolata non deve sembrare una nuova media dell'intera tratta.
- const minCoverage=Math.max(3,Math.ceil(positioned.length*.75));
- const rounds=[...groups.entries()].map(([ts,prices])=>({ts,count:prices.size,mean:[...prices.values()].reduce((a,b)=>a+b,0)/prices.size}))
-  .filter(x=>x.count>=minCoverage).sort((a,b)=>a.ts-b.ts);
- if(rounds.length<2)return null;
- const previous=rounds[rounds.length-2],current=rounds[rounds.length-1];
- return{previous:previous.mean,current:current.mean,delta:current.mean-previous.mean,previousAt:previous.ts,at:current.ts,previousCount:previous.count,count:current.count};
+ // Una rilevazione è rappresentativa solo se copre almeno il 75% delle aree
+ // posizionate (minimo tre); una singola correzione non altera la media.
+ const candidates=[];
+ for(const [source,group] of sources){
+  const sourceStations=new Set();
+  for(const station of positioned){if((station.priceHistory||[]).some(item=>item?.owner==='imported'&&item.source===source&&priceOK(item.price)))sourceStations.add(String(station.id??workbookAreaKey(station)));}
+  const minCoverage=Math.max(3,Math.ceil(sourceStations.size*.75));
+  const rounds=[...group.entries()].map(([ts,prices])=>({ts,count:prices.size,mean:[...prices.values()].reduce((a,b)=>a+b,0)/prices.size}))
+   .filter(x=>x.count>=minCoverage).sort((a,b)=>a.ts-b.ts);
+  if(rounds.length>=2){const previous=rounds.at(-2),current=rounds.at(-1);candidates.push({source,previous,current,latest:current.ts});}
+ }
+ if(!candidates.length)return null;
+ candidates.sort((a,b)=>b.latest-a.latest||(a.source==='MIMIT Osservaprezzi'?-1:1));
+ const {source,previous,current}=candidates[0];
+ return{source,previous:previous.mean,current:current.mean,delta:current.mean-previous.mean,previousAt:previous.ts,at:current.ts,previousCount:previous.count,count:current.count};
 }
 
 /* I prezzi inseriti o pagati dall'utente sono protetti dalle importazioni successive. */
-function applyImportedPrice(station,price,source,stamp,force=false){
+function applyImportedPrice(station,price,source,stamp,force=false,metadata={}){
  if(!station||!priceOK(price))return 'invalid';
- recordPriceObservation(station,price,stamp,source,'imported');
- if(station.priceOwner==='user'&&!force){station.lastImported={gpl:price,ts:stamp,src:source};return 'protected'}
- station.gpl=price;station.ts=stamp;station.src=source;station.priceOwner='imported';applyWorkbookMetadata(station,source);return 'updated';
+ recordPriceObservation(station,price,stamp,source,'imported',metadata);
+ if(station.priceOwner==='user'&&!force){station.lastImported={gpl:price,ts:stamp,src:source,...metadata};return 'protected'}
+ station.gpl=price;station.ts=stamp;station.src=source;station.priceOwner='imported';applyWorkbookMetadata(station,source);
+ if(source==='MIMIT Osservaprezzi'){
+  station.priceMode=metadata.mode||'';station.mimitSnapshotDate=metadata.snapshotDate||'';
+  station.mimitCommunicatedAt=Number(metadata.communicatedAt)||0;station.mimitGeneratedAt=metadata.generatedAt||'';
+ }
+ return 'updated';
 }
 
-/* ---------- prezzi automatici: prezzi.json generato ogni giorno dai dati aperti MIMIT (IODL 2.0) ---------- */
-const MIMIT_SOURCE='MIMIT Osservaprezzi',MIMIT_KEY='gplapp.mimitSync',MIMIT_EVERY=12*36e5;
+/* ---------- prezzi automatici MIMIT: snapshot ufficiale delle ore 08:00 ---------- */
+const MIMIT_SOURCE='MIMIT Osservaprezzi',MIMIT_KEY='gplapp.mimitSync',MIMIT_EVERY=60*60e3;
 const mimitNorm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\([^)]*\)/g,'').replace(/[^a-z0-9]/g,'');
+function mimitNameKey(value){
+ return mimitNorm(String(value||'').replace(/^\s*(?:(?:area|stazione)\s+(?:di\s+)?servizio|area\s+di\s+rifornimento|stazione\s+di\s+rifornimento)\s*/i,''));
+}
+function mimitRoadCompatible(station,item){
+ const roadCode=value=>{const m=String(value||'').toUpperCase().match(/\bA\s*0*(\d{1,2})\b/);return m?'A'+Number(m[1]):''};
+ const sr=roadCode(station?.ramo||''),mr=roadCode(item?.autostrada||item?.indirizzo||'');
+ return !sr||!mr||sr===mr;
+}
 function mimitMatch(station,list){
- if(station.mimitId){const known=list.filter(x=>String(x.id)===String(station.mimitId));if(known.length)return known[0]}
- const key=mimitNorm(station.name);if(key.length<4)return null;
- let pool=list.filter(x=>mimitNorm(x.nome)===key);
- if(!pool.length)pool=list.filter(x=>{const n=mimitNorm(x.nome);return n.length>=6&&(n.includes(key)||key.includes(n))});
- if(!pool.length)return null;
- const sameRoad=pool.filter(x=>road(x.indirizzo)===road(station.ramo));
- return(sameRoad.length?sameRoad:pool).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+ if(!station||!Array.isArray(list))return null;
+ const key=mimitNameKey(station.name);if(key.length<4)return null;
+ // Un ID memorizzato è affidabile solo se nome e autostrada continuano a combaciare.
+ if(station.mimitId){
+  const known=list.find(x=>String(x.id)===String(station.mimitId));
+  if(known&&mimitNameKey(known.nome)===key&&mimitRoadCompatible(station,known))return known;
+ }
+ // Niente corrispondenze per sottostringa: in caso di dubbio preferiamo non
+ // aggiornare il prezzo piuttosto che attribuire quello di un'altra pompa.
+ const exact=list.filter(x=>mimitNameKey(x.nome)===key);
+ if(!exact.length)return null;
+ const roadMatches=exact.filter(x=>mimitRoadCompatible(station,x));
+ if(roadMatches.length===1)return roadMatches[0];
+ if(roadMatches.length>1)return null;
+ return exact.length===1&&!road(station?.ramo||'')?exact[0]:null;
+}
+function mimitSnapshotAgeDays(date){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||'')))return null;
+ const today=new Date(),snapshot=new Date(date+'T12:00:00');
+ const localToday=new Date(today.getFullYear(),today.getMonth(),today.getDate());
+ const localSnapshot=new Date(snapshot.getFullYear(),snapshot.getMonth(),snapshot.getDate());
+ return Math.round((localToday-localSnapshot)/DAY);
+}
+function mimitSnapshotLabel(data){
+ const date=String(data?.estrazione||'');
+ const d=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T12:00:00').toLocaleDateString('it-IT'):'data non disponibile';
+ return `prezzi in vigore alle 08:00 del ${d}`;
 }
 async function syncMimit(manual){
- const say=h=>{if(manual)$('#autor').innerHTML=h};
+ const say=h=>{const el=$('#autor');if(el)el.innerHTML=h};
  let data;
  try{const r=await fetch('prezzi.json',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);data=await r.json()}
- catch(e){say('<div class="issue-box"><b class="er">Prezzi automatici non disponibili</b><small>Non riesco a leggere prezzi.json (offline o file non ancora pubblicato).</small></div>');return}
+ catch(e){say('<div class="issue-box"><b class="er">Prezzi automatici non disponibili</b><small>Non riesco a leggere prezzi.json (offline o file non ancora pubblicato). Rimangono disponibili gli ultimi prezzi salvati nell’app.</small></div>');return}
  const list=(Array.isArray(data?.impianti)?data.impianti:[]).filter(x=>x&&x.nome&&priceOK(x.gpl));
- if(!list.length){say('<div class="issue-box"><b class="wa">Nessun prezzo nel file</b><small>Su GitHub apri Actions, scegli “Aggiorna prezzi GPL” e premi Run workflow.</small></div>');return}
+ if(!list.length){say('<div class="issue-box"><b class="wa">Archivio prezzi MIMIT non ancora popolato</b><small>Apri GitHub → Actions → Aggiorna prezzi GPL → Esegui workflow. I prezzi già inseriti nell’app restano disponibili.</small></div>');return}
  let updated=0,kept=0,newer=0,changed=false;const missing=[];
+ const snapshotDate=String(data.estrazione||''),snapshotTs=Number(data.snapshotTs)||Date.parse(snapshotDate+'T08:00:00')||0;
  S.st.forEach(st=>{
   const m=mimitMatch(st,list);
   if(!m){missing.push(st.name);return}
   if(String(st.mimitId)!==String(m.id)){st.mimitId=m.id;changed=true}
-  const stamp=Number(m.ts)||Date.parse(data.estrazione)||Date.now();
-  if(st.src===MIMIT_SOURCE&&st.priceOwner!=='user'&&Number(st.ts)===stamp&&Math.abs(Number(st.gpl)-m.gpl)<.0005)return;
+  const stamp=Number(m.ts)||snapshotTs||Date.now();
+  const metadata={mode:m.mode||'',snapshotDate,communicatedAt:Number(m.communicatedAt)||0,generatedAt:String(data.generatedAt||'')};
+  if(st.src===MIMIT_SOURCE&&st.priceOwner!=='user'&&Number(st.ts)===stamp&&Math.abs(Number(st.gpl)-m.gpl)<.0005&&String(st.priceMode||'')===String(metadata.mode||'')){
+   st.mimitSnapshotDate=snapshotDate;st.mimitGeneratedAt=metadata.generatedAt;st.mimitCommunicatedAt=metadata.communicatedAt;
+   recordPriceObservation(st,m.gpl,stamp,MIMIT_SOURCE,'imported',metadata);return;
+  }
   if(st.priceOwner!=='user'&&Number(st.ts)>stamp){newer++;return}
-  const status=applyImportedPrice(st,m.gpl,MIMIT_SOURCE,stamp,false);
-  if(status==='updated'){updated++;changed=true}else if(status==='protected'){kept++;changed=true}
+  const status=applyImportedPrice(st,m.gpl,MIMIT_SOURCE,stamp,false,metadata);
+  if(status==='updated'){updated++;changed=true}else if(status==='protected'){kept++;changed=true;}
  });
  localStorage.setItem(MIMIT_KEY,String(Date.now()));
  if(changed){save();invalidatePlan();render()}
- const day=data.estrazione?data.estrazione.split('-').reverse().join('/'):'data non indicata';
- say(`<div class="hint"><b>Prezzi MIMIT · estrazione ${esc(day)}</b><br>${updated} prezzi GPL aggiornati · ${kept} personali conservati · ${newer} già più recenti.${missing.length?`<br><b class="wa">${missing.length} aree senza corrispondenza</b>: ${esc(missing.join(', '))}.`:''}</div>`);
+ const days=mimitSnapshotAgeDays(snapshotDate),ageNote=days===null?'':days<=1?' · dato recente':` · <b class="${days>=3?'er':'wa'}">snapshot di ${days} giorni fa</b>`;
+ const generated=data.generatedAt?new Date(data.generatedAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):'non indicato';
+ say(`<div class="hint"><b>Prezzi MIMIT · ${esc(mimitSnapshotLabel(data))}</b><br>File elaborato: ${esc(generated)}${ageNote}<br>${updated} prezzi GPL aggiornati · ${kept} prezzi personali conservati · ${newer} prezzi più recenti già presenti.${missing.length?`<br><b class="wa">${missing.length} aree senza corrispondenza certa</b>: ${esc(missing.join(', '))}. Non sono state aggiornate automaticamente.`:''}</div>`);
 }
 function syncMimitIfDue(){
  if(navigator.onLine===false||document.visibilityState==='hidden')return;
@@ -1005,7 +1070,7 @@ async function initCloud(){
    if(user){await syncCloudNow();}
   });
   cloud.auth.getRedirectResult().catch(err=>updateCloudUI('Accesso Google non riuscito: '+cloudErrorText(err)));
-  window.addEventListener('online',()=>{updateCloudUI();if(cloud.user)scheduleCloudSync(200)});
+  window.addEventListener('online',()=>{updateCloudUI();syncMimitIfDue();if(cloud.user)scheduleCloudSync(200)});
   window.addEventListener('offline',()=>updateCloudUI());
   updateCloudUI('Firebase pronto. Accedi con Google per sincronizzare i dati fra PC e telefono.');
  }catch(err){cloud.ready=false;updateCloudUI('Configurazione Firebase non riuscita: '+cloudErrorText(err));}

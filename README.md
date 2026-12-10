@@ -1,6 +1,34 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.14.1)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.15.0)
 
 PWA compatta e ottimizzata per smartphone per pianificare le soste GPL sulla tratta Genova ⇄ Napoli. Mantiene Firebase/Google Sign-In e la sincronizzazione privata PC ↔ telefono.
+
+## v2.15.0 — Prezzi MIMIT più robusti e partenze mattutine
+
+- Import MIMIT reso più robusto: parser CSV con gestione di campi quotati, separatori interni e righe anomale; se il file è incoerente, troppo vecchio o contiene troppo pochi impianti, `prezzi.json` non viene sostituito.
+- Abbinamento MIMIT prudente: nome normalizzato esatto e autostrada compatibile; niente corrispondenze per sottostringa. In caso di dubbio l'area resta da verificare e il prezzo non viene assegnato.
+- Self e servito sono conservati separatamente. Per ogni modalità si prende la comunicazione più recente; il prezzo esposto è il più basso tra le modalità presenti nello snapshot, con modalità e ultima comunicazione visibili.
+- La data dello snapshot (ore 08:00 della data `Estrazione`) è distinta dalla data/ora di comunicazione del gestore e dall'ora in cui GitHub ha elaborato il file. I prezzi personali mantengono sempre la priorità.
+- La media di tratta e lo storico prezzi includono anche MIMIT, ma ogni fonte viene confrontata soltanto con rilevazioni della stessa fonte.
+- L'app controlla i prezzi all'apertura/ritorno in primo piano e quando torna la connessione; il pulsante manuale resta disponibile.
+- GitHub Actions tenta l'aggiornamento alle **06:20** (pre-partenza) e alle **09:25** (secondo tentativo), ora italiana `Europe/Rome`, più l'avvio manuale da GitHub Actions.
+
+### Partenze alle 07:00–08:00: cosa aspettarsi
+
+Il tentativo delle 06:20 pubblica nell'app **l'ultimo file MIMIT già disponibile in quel momento**. Non può anticipare la pubblicazione ministeriale. Il MIMIT specifica che il dataset quotidiano contiene i prezzi in vigore alle 08:00 del giorno indicato in `Estrazione` e che la pubblicazione giornaliera riporta i dati del giorno precedente alla pubblicazione. Di conseguenza, prima del nuovo rilascio mattutino lo snapshot disponibile può essere più vecchio di un solo giorno di calendario: l'app mostra sempre la data esatta e segnala gli snapshot datati. La seconda esecuzione delle 09:25 prova a prendere il rilascio più recente, se è già stato pubblicato. Orari e pubblicazione non sono garantiti al minuto; GitHub può ritardare o saltare un evento pianificato in periodi di carico elevato.
+
+Per una partenza mattutina, apri l'app con connessione prima di partire e controlla la data visualizzata nella scheda Prezzi. Se il dato non è abbastanza recente per te, puoi integrare/confermare manualmente il prezzo da Autostrade.it o Prezzi Benzina: il prezzo personale resta prioritario.
+
+Fonti: [pagina ufficiale MIMIT del dataset](https://www.mimit.gov.it/it/open-data/elenco-dataset/carburanti-prezzi-praticati-e-anagrafica-degli-impianti) e [metadati ufficiali](https://www.mimit.gov.it/images/stories/documenti/Metadati_prezzi_carburanti_20260128.pdf).
+
+### Prima attivazione dell'automazione
+
+Dopo aver caricato il pacchetto sul ramo predefinito (`main`):
+1. Apri **GitHub → Actions → Aggiorna prezzi GPL**.
+2. Premi **Esegui workflow** e conferma l'esecuzione sul ramo `main`.
+3. Attendi che il lavoro termini con esito verde. Se tutto è valido, viene creato/aggiornato `prezzi.json`.
+4. Apri la scheda Prezzi dell'app: controlla la data `Estrazione`, la data di elaborazione e il numero di aree aggiornate/non abbinate.
+
+Il `prezzi.json` incluso nel pacchetto è intenzionalmente vuoto: non contiene prezzi inventati. Fino alla prima esecuzione riuscita restano utilizzabili i prezzi già presenti nell'app e quelli inseriti manualmente. Il workflow richiede che GitHub Actions sia attivo e che le autorizzazioni del repository consentano `contents: write` al `GITHUB_TOKEN`.
 
 ## Importazione essenziale Autostrade.it
 
@@ -43,17 +71,9 @@ service cloud.firestore {
 
 I dati locali vengono salvati in `localStorage` e copiati in un backup locale prima della prima unione cloud. I documenti Firestore sono divisi in `base`, `areas`, `records` e `learning`. La serializzazione ricorsiva codifica gli array annidati con un marcatore reversibile: Firestore non accetta array direttamente contenuti in altri array, anche se questi compaiono in oggetti di viaggio o piani memorizzati. Al download i valori vengono ripristinati nella struttura originale.
 
-## v2.14.0 — Prezzi automatici (MIMIT)
+## v2.14.0 — Prima automazione MIMIT (storico)
 
-Il prezzo GPL delle aree autostradali si aggiorna senza incollare liste, dai dati aperti del Ministero (MIMIT, Osservaprezzi carburanti, licenza IODL 2.0). I valori sono quelli in vigore alle 8 del giorno prima. Un lavoro giornaliero di GitHub Actions (definito interamente in `.github/workflows/prezzi.yml`) scarica i file del ministero e pubblica `prezzi.json` (solo impianti autostradali con GPL, circa 10 KB); l'app lo legge dallo stesso sito.
-
-Attivazione, una sola volta, con un solo file (il programma è già dentro il workflow):
-1. Su GitHub: **Add file → Create new file**, nome `.github/workflows/prezzi.yml` (digitando le barre GitHub crea le cartelle), incolla il contenuto del file `prezzi.yml` incluso nel pacchetto e premi **Commit changes**. Il caricamento da browser salta spesso le cartelle che iniziano con il punto, per questo conviene crearlo così.
-2. Carica anche `prezzi.json` nella cartella principale (è già nel pacchetto).
-3. Apri **Actions → Aggiorna prezzi GPL → Run workflow**. Da quel momento gira da solo ogni giorno (circa 09:25 in inverno, 10:25 in estate). Se la pubblicazione fallisce per permessi, in Settings → Actions → General imposta Workflow permissions su Read and write.
-4. Nell'app, scheda **Prezzi → Aggiorna prezzi**. All'apertura l'aggiornamento parte da solo se l'ultimo ha più di 12 ore.
-
-Regole: le aree si abbinano per nome (l'abbinamento si ricorda); se un'area ha più impianti con lo stesso nome vince il prezzo comunicato più di recente. I prezzi inseriti da te non vengono mai sovrascritti, né quelli già più recenti di quello del ministero. Le aree senza corrispondenza sono elencate sotto il pulsante. La lista incollata da Autostrade resta disponibile come alternativa.
+Prima versione dell'importazione automatica dei prezzi GPL MIMIT. La v2.15.0 ne consolida parser, abbinamenti, modalità self/servito, timestamp, storico e pianificazione mattutina. Per il funzionamento corrente fare riferimento alla sezione v2.15.0.
 
 ## v2.13.1 — Versione consolidata
 
@@ -74,7 +94,7 @@ Nel confronto fra “prezzo migliore subito” e “spesa complessiva ottimizzat
 - Al ritorno in primo piano, l’orario di partenza automatico viene aggiornato; un orario modificato manualmente resta invariato.
 - Ottimizzatore con benzina di supporto conteggiata cumulativamente in blocchi prudenziali da 5 km. Il piano principale propone una prima pompa entro la finestra GPL prudenziale; il piano economico complessivo può valutare anche l'uso di benzina prima della prima pompa e lo segnala esplicitamente quando supera quella finestra.
 - Il Piano confronta “miglior prezzo raggiungibile subito” e “piano ottimizzato per l’intero viaggio”, mostrando prima sosta, rifornimenti stimati e differenza dell’indice economico. Il primo è vincolato alla finestra GPL prudenziale; l'alternativa economica può usare benzina prima della prima pompa e viene segnalata come scelta non equivalente alla sosta GPL sicura. Il comando per selezionare la prima sosta alternativa è mostrato soltanto quando questa rientra nella finestra prudenziale.
-- Service Worker network-first per le risorse dello stesso dominio, con fallback cache offline e cache versionata v2.14.1.
+- Service Worker network-first per le risorse dello stesso dominio, con fallback cache offline e cache versionata v2.14.0.
 - Manifest con icone separate per uso normale e maskable.
 - Rilascio ripulito: test automatici esclusi dallo ZIP utente.
 
@@ -84,7 +104,7 @@ Nel confronto fra “prezzo migliore subito” e “spesa complessiva ottimizzat
 2. Nel repository GitHub usa **Code → Add file → Upload files**.
 3. Carica i file contenuti nella cartella, sostituendo quelli esistenti nella radice.
 4. Fai **Commit changes**.
-5. Apri il sito e aggiorna; il Service Worker usa una cache nuova `gpl-v2-14-1`.
+5. Apri il sito e aggiorna; il Service Worker usa una cache nuova `gpl-v2-15-0`.
 
 Non cancellare i dati del browser e non cambiare repository/indirizzo: il primo dispositivo conserva il backup locale prima della sincronizzazione.
 
@@ -94,7 +114,7 @@ La scheda Riepilogo è di sola visualizzazione e usa le aree e i prezzi attualme
 
 Per direzione mostra media GPL e relativo costo comparativo su 50 L, prezzo minimo corrente (separato dalla scelta BEST), aree BEST calcolate dinamicamente, selezione RIF., aree PB, tratti lunghi, distanze, chiusure, prezzi mancanti e andamento dei prezzi. La media della tratta viene confrontata fra importazioni sufficientemente complete; il trend della singola area confronta solo rilevazioni dello stesso tipo.
 
-- **BEST**: migliore area dove rifornire secondo il prospetto dell’utente. Nel foglio fornito sono Flaminia Ovest (Genova → Napoli) e Flaminia Est (Napoli → Genova). È una scelta distinta dal prezzo minimo corrente e non viene riassegnata automaticamente.
+- **BEST**: area/e con il prezzo GPL minimo corrente dell'intera direzione. È calcolata automaticamente su tutti i prezzi validi, incluse le aree PB, e si aggiorna quando cambiano prezzi o aree; in caso di parità tutte le aree al minimo sono BEST.
 - **RIF.**: selezione dei prezzi più convenienti. Nel prospetto originale le marcature corrispondono ai prezzi pari o inferiori alla media GPL della rispettiva direzione; il riepilogo ricalcola il criterio sui prezzi correnti disponibili.
 - **PB**: area aggiunta manualmente da Prezzi Benzina perché non acquisita dalla lista Autostrade.it. Il contrassegno identifica la provenienza dell’area, non il prezzo più conveniente.
 - **50 L**: base comparativa economica richiesta dall'utente; non rappresenta la capacità effettiva del serbatoio, che resta 49 L caricabili secondo la targhetta STAKO.

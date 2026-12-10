@@ -1,12 +1,25 @@
 # CHANGELOG — GPL Autostrada Sandero
 
-## v2.14.1 — Installazione semplificata (10 dicembre 2026)
-- Il programma che genera `prezzi.json` è ora incluso nel file `.github/workflows/prezzi.yml`: basta creare un solo file su GitHub (cartella `scripts` eliminata).
-- Nessuna modifica al funzionamento dell'app. Cache Service Worker `gpl-v2-14-1`.
+## v2.15.1 — Pacchetto consolidato (10 dicembre 2026)
+- Integrata la semplificazione di installazione della 2.14.1 senza ripristinare il vecchio parser MIMIT: resta il motore robusto e testato della 2.15.0.
+- ZIP con file direttamente nella radice, senza cartella contenitore.
+- Aggiunto `prezzi.yml` nella radice come modello aggiornato e identico al workflow attivo, da copiare in `.github/workflows/prezzi.yml` solo se il caricamento GitHub omette la cartella nascosta.
+- Mantenuti due aggiornamenti programmati in `Europe/Rome` (06:20 e 09:25), avvio manuale, test, controlli CSV, associazione prudente e separazione self/servito.
+- Service Worker cache versionata `gpl-v2-15-1`.
+
+## v2.15.0 — Prezzi MIMIT robusti e aggiornamento mattutino (10 dicembre 2026)
+- Workflow GitHub Actions con due tentativi in ora italiana: 06:20 prima delle partenze e 09:25 dopo la finestra di pubblicazione, più avvio manuale. Usa `Europe/Rome` per adeguarsi automaticamente all'ora solare/legale.
+- Spiegazione chiara della latenza MIMIT: il CSV rappresenta i prezzi in vigore alle 08:00 della data `Estrazione`; il Ministero pubblica quotidianamente i dati del giorno precedente alla pubblicazione. L'app mostra la data reale dello snapshot e non lo presenta come prezzo in tempo reale.
+- Parser CSV robusto per pipe, campi quotati, separatori interni, BOM e righe anomale; output atomico e protezione del precedente `prezzi.json` se i dati sono vecchi o incompleti.
+- Abbinamento delle aree per nome esatto normalizzato e autostrada compatibile; i casi dubbi restano da verificare invece di ricevere prezzi potenzialmente errati.
+- Self/servito distinti, ultima comunicazione del gestore e snapshot salvati separatamente; prezzo minimo tra le modalità disponibili esposto con l'indicazione della modalità.
+- MIMIT incluso nello storico dei prezzi e nel trend medio direzionale, senza mescolare fonti diverse.
+- Aggiornamento MIMIT all'apertura, al ritorno in primo piano e quando torna la connessione; cache Service Worker `gpl-v2-15-0`.
+- README aggiornato; test automatici del parser MIMIT inclusi nel workflow.
 
 ## v2.14.0 — Prezzi automatici MIMIT (10 dicembre 2026)
 - Nuovo pulsante «Aggiorna prezzi» nella scheda Prezzi e aggiornamento automatico all'apertura (se l'ultimo ha più di 12 ore).
-- Lavoro giornaliero GitHub Actions (`.github/workflows/prezzi.yml`) che genera `prezzi.json` dai dati aperti del Ministero: impianti autostradali con prezzo GPL.
+- Lavoro giornaliero GitHub Actions (`.github/workflows/prezzi.yml`, `scripts/prezzi.mjs`) che genera `prezzi.json` dai dati aperti del Ministero: impianti autostradali con prezzo GPL.
 - Abbinamento delle aree per nome (con ramo autostradale come criterio di scelta e id ricordato); duplicati risolti con il prezzo comunicato più di recente.
 - Prezzi inseriti da te e prezzi già più recenti non vengono sovrascritti; aree senza corrispondenza elencate.
 - Cache Service Worker `gpl-v2-14-0`.
