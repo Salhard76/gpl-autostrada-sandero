@@ -1,8 +1,12 @@
 # CHANGELOG — GPL Autostrada Sandero
 
+## v2.14.1 — Installazione semplificata (10 dicembre 2026)
+- Il programma che genera `prezzi.json` è ora incluso nel file `.github/workflows/prezzi.yml`: basta creare un solo file su GitHub (cartella `scripts` eliminata).
+- Nessuna modifica al funzionamento dell'app. Cache Service Worker `gpl-v2-14-1`.
+
 ## v2.14.0 — Prezzi automatici MIMIT (10 dicembre 2026)
 - Nuovo pulsante «Aggiorna prezzi» nella scheda Prezzi e aggiornamento automatico all'apertura (se l'ultimo ha più di 12 ore).
-- Lavoro giornaliero GitHub Actions (`.github/workflows/prezzi.yml`, `scripts/prezzi.mjs`) che genera `prezzi.json` dai dati aperti del Ministero: impianti autostradali con prezzo GPL.
+- Lavoro giornaliero GitHub Actions (`.github/workflows/prezzi.yml`) che genera `prezzi.json` dai dati aperti del Ministero: impianti autostradali con prezzo GPL.
 - Abbinamento delle aree per nome (con ramo autostradale come criterio di scelta e id ricordato); duplicati risolti con il prezzo comunicato più di recente.
 - Prezzi inseriti da te e prezzi già più recenti non vengono sovrascritti; aree senza corrispondenza elencate.
 - Cache Service Worker `gpl-v2-14-0`.
