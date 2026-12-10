@@ -128,3 +128,61 @@ test('una sovrascrittura autorizzata aggiorna anche un prezzo in attesa di posiz
   assert.equal(old.reviewStatus, 'overwritten');
   assert.equal(old.previousPersonalPrice.gpl, 0.939);
 });
+
+
+test('resoconto MIMIT attribuisce le aree alla direzione dichiarata o univoca', () => {
+  const ctx = context({
+    mimitNameKey: value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '')
+  });
+  vm.runInContext(section('function emptyMimitCounters()', 'async function syncMimit(manual)'), ctx);
+  const known = [
+    { name: 'Arno Ovest', dir: 'GN' },
+    { name: 'Teano Est', dir: 'NG' },
+    { name: 'Area Doppia', dir: 'GN' },
+    { name: 'Area Doppia', dir: 'NG' }
+  ];
+  assert.equal(ctx.mimitReportDirection({ name: 'Arno Ovest' }, known), 'GN');
+  assert.equal(ctx.mimitReportDirection({ name: 'Teano Est', dir: 'NG' }, known), 'NG');
+  assert.equal(ctx.mimitReportDirection({ name: 'Area Doppia' }, known), 'unknown');
+});
+
+test('resoconto MIMIT somma i contatori delle due tratte e mantiene separato il dato senza direzione', () => {
+  const ctx = context();
+  vm.runInContext(section('function emptyMimitCounters()', 'async function syncMimit(manual)'), ctx);
+  const report = {
+    GN: { updated: 2, updatedPending: 1, overwritten: 1, kept: 3, samePersonal: 4, newer: 5, missing: ['Arno Est'] },
+    NG: { updated: 6, updatedPending: 0, overwritten: 2, kept: 1, samePersonal: 2, newer: 3, missing: ['San Nicola Est'] },
+    unknown: { updated: 1, updatedPending: 0, overwritten: 0, kept: 0, samePersonal: 0, newer: 0, missing: ['Area senza direzione'] }
+  };
+  const total = ctx.aggregateMimitCounters(report);
+  assert.equal(total.updated, 9);
+  assert.equal(total.updatedPending, 1);
+  assert.equal(total.overwritten, 3);
+  assert.equal(total.kept, 4);
+  assert.equal(total.samePersonal, 6);
+  assert.equal(total.newer, 8);
+  assert.deepEqual(Array.from(total.missing), [
+    'Genova → Napoli: Arno Est',
+    'Napoli → Genova: San Nicola Est',
+    'Direzione non determinabile: Area senza direzione'
+  ]);
+});
+
+
+test('resoconto MIMIT mostra separatamente le sei voci per tratta e le aree non abbinate', () => {
+  const ctx = context({ esc: value => String(value) });
+  vm.runInContext(section('function emptyMimitCounters()', 'async function syncMimit(manual)'), ctx);
+  const html = ctx.renderMimitCounters('Genova → Napoli', {
+    updated: 2, updatedPending: 1, overwritten: 1, kept: 3,
+    samePersonal: 4, newer: 5, missing: ['Arno Est', 'Area Riviera']
+  });
+  assert.match(html, /Genova → Napoli/);
+  assert.match(html, /Prezzi GPL aggiornati/);
+  assert.match(html, /Personali sovrascritti con autorizzazione/);
+  assert.match(html, /Personali diversi conservati/);
+  assert.match(html, /Personali già coincidenti/);
+  assert.match(html, /Importazioni più recenti mantenute/);
+  assert.match(html, /2/);
+  assert.match(html, /Arno Est, Area Riviera/);
+  assert.match(html, /1 aggiornamenti riguardano aree ancora da posizionare/);
+});

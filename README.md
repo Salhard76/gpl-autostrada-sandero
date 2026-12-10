@@ -1,4 +1,7 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.15.3)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.15.4)
+
+## v2.15.4 — Resoconto MIMIT per direzione
+Dopo un aggiornamento MIMIT, il messaggio di esito mostra due sezioni distinte — Genova → Napoli e Napoli → Genova — e un totale generale. Per ciascuna direzione separa prezzi GPL aggiornati, prezzi personali sovrascritti con autorizzazione, prezzi personali diversi conservati, prezzi personali coincidenti, importazioni più recenti mantenute e aree senza corrispondenza certa. Le eventuali aree per cui non è possibile determinare la direzione sono elencate a parte e restano incluse nel totale generale, senza attribuzione arbitraria. La modifica riguarda esclusivamente la visualizzazione del resoconto: non cambia gli abbinamenti MIMIT, le priorità dei prezzi o la sincronizzazione.
 
 ## v2.15.3 — Sovrascrittura consapevole, conferma prezzi e chiusure compatte
 

@@ -1,5 +1,11 @@
 # CHANGELOG — GPL Autostrada Sandero
 
+## v2.15.4 — Resoconto MIMIT per direzione (10 dicembre 2026)
+- Il risultato dell'aggiornamento MIMIT è suddiviso in Genova → Napoli e Napoli → Genova, con contatori separati per prezzi aggiornati, prezzi personali sovrascritti su autorizzazione, prezzi personali diversi conservati, prezzi personali coincidenti, importazioni più recenti mantenute e aree senza corrispondenza certa.
+- Aggiunto il totale generale delle due tratte; eventuali aree prive di direzione determinabile sono mostrate in una sezione separata e incluse nel totale, senza attribuzioni arbitrarie.
+- Le aree senza corrispondenza sono deduplicate per direzione e nome nel riepilogo; la logica di abbinamento e aggiornamento dei prezzi non è stata modificata.
+- Resoconto MIMIT impaginato in riquadri compatti e responsive, senza aumentare il numero di schede dell'app. Cache Service Worker `gpl-v2-15-4`.
+
 ## v2.15.3 — Sovrascrittura consapevole e conferma prezzi (10 dicembre 2026)
 - Il comando manuale di aggiornamento MIMIT e l'importazione Autostrade/Prezzi Benzina chiedono conferma solo se il nuovo prezzo GPL differisce da un prezzo inserito o confermato dall'utente; la decisione prevale sulla data dei due dati.
 - Prezzi identici non fanno perdere la proprietà personale e non generano una richiesta inutile. Se il prezzo personale viene mantenuto, la rilevazione in arrivo è conservata e mostrata come proposta non applicata; se la sostituzione viene autorizzata, il valore personale precedente resta nello storico.

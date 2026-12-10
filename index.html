@@ -62,10 +62,23 @@ details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}details
 @media(max-width:360px){nav button{font-size:9px}.sum-kpi b{font-size:16px}}
 
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+/* Esito MIMIT suddiviso per direzione: leggibile anche su schermi stretti. */
+.mimit-result{margin-top:9px;padding:10px}
+.mimit-report-heading{font-size:12px;font-weight:800;margin:10px 0 6px;color:var(--text)}
+.mimit-report-section{margin-top:8px;padding:9px;background:var(--card);border:1px solid var(--line);border-radius:9px}
+.mimit-report-section.mimit-report-total{border:2px solid var(--green);margin-top:10px}
+.mimit-report-title{display:block;font-size:13px;margin-bottom:7px}
+.mimit-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.mimit-metric{display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0;background:var(--soft);border-radius:6px;padding:6px 7px}
+.mimit-metric span{font-size:10px;line-height:1.2;color:var(--muted)}
+.mimit-metric b{font-size:15px;flex:0 0 auto;font-variant-numeric:tabular-nums}
+.mimit-missing{margin-top:6px;line-height:1.35}
+@media(max-width:360px){.mimit-report-grid{grid-template-columns:1fr}.mimit-metric{padding:5px 7px}}
 </style>
 </head>
 <body>
-<header><div class="head"><div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div><small>v2.15.3</small></div></header>
+<header><div class="head"><div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div><small>v2.15.4</small></div></header>
 <main>
 <section id="t-piano" class="tab">
  <div class="card">

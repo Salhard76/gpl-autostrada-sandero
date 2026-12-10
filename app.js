@@ -372,6 +372,47 @@ function mimitSnapshotLabel(data){
  const d=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T12:00:00').toLocaleDateString('it-IT'):'data non disponibile';
  return `prezzi in vigore alle 08:00 del ${d}`;
 }
+function emptyMimitCounters(){return{updated:0,updatedPending:0,overwritten:0,kept:0,samePersonal:0,newer:0,missing:[]}}
+function mimitReportDirection(station,knownAreas=[]){
+ const direct=station?.dir||station?.explicitDir;
+ if(direct==='GN'||direct==='NG')return direct;
+ const key=mimitNameKey(station?.name);
+ if(!key)return 'unknown';
+ const matches=knownAreas.filter(x=>mimitNameKey(x?.name)===key&&['GN','NG'].includes(x?.dir));
+ const dirs=[...new Set(matches.map(x=>x.dir))];
+ return dirs.length===1?dirs[0]:'unknown';
+}
+function aggregateMimitCounters(report){
+ const total=emptyMimitCounters(),missingKeys=new Map();
+ for(const dir of ['GN','NG','unknown']){
+  const row=report[dir]||emptyMimitCounters();
+  for(const key of ['updated','updatedPending','overwritten','kept','samePersonal','newer'])total[key]+=Number(row[key])||0;
+  for(const name of row.missing||[]){
+   const clean=String(name).trim();
+   if(!clean)continue;
+   const key=`${dir}|${clean.toLowerCase()}`;
+   const label=dir==='GN'?'Genova → Napoli':dir==='NG'?'Napoli → Genova':'Direzione non determinabile';
+   if(!missingKeys.has(key))missingKeys.set(key,`${label}: ${clean}`);
+  }
+ }
+ total.missing=[...missingKeys.values()];
+ return total;
+}
+function renderMimitCounters(title,row,opts={}){
+ const missing=[...new Set((row.missing||[]).filter(Boolean))];
+ const metrics=[
+  ['Prezzi GPL aggiornati',row.updated],
+  ['Personali sovrascritti con autorizzazione',row.overwritten],
+  ['Personali diversi conservati',row.kept],
+  ['Personali già coincidenti',row.samePersonal],
+  ['Importazioni più recenti mantenute',row.newer],
+  ['Aree senza corrispondenza certa',missing.length]
+ ];
+ const cards=metrics.map(([label,value])=>`<div class="mimit-metric"><span>${label}</span><b>${value}</b></div>`).join('');
+ const pending=row.updatedPending?`<small>${row.updatedPending} aggiornamenti riguardano aree ancora da posizionare.</small>`:'';
+ const missingLine=missing.length?`<small class="wa mimit-missing">Da verificare: ${missing.map(esc).join(', ')}. Nessun prezzo assegnato automaticamente.</small>`:'<small class="good mimit-missing">Nessuna area senza corrispondenza certa.</small>';
+ return `<section class="mimit-report-section${opts.total?' mimit-report-total':''}"><b class="mimit-report-title">${title}</b><div class="mimit-report-grid">${cards}</div>${pending}${missingLine}</section>`;
+}
 async function syncMimit(manual){
  const say=h=>{const el=$('#autor');if(el)el.innerHTML=h};
  let data;
@@ -382,11 +423,13 @@ async function syncMimit(manual){
  const allAreas=[...S.st,...S.ign];
  const personalConflicts=allAreas.filter(st=>{if(st.priceOwner!=='user')return false;const match=mimitMatch(st,list);return !!match&&priceOK(match.gpl)&&Math.abs(Number(st.gpl)-Number(match.gpl))>=.0005}).length;
  const forcePersonal=manual&&personalConflicts?overwritePrompt('MIMIT',personalConflicts):false;
- let updated=0,updatedPending=0,kept=0,samePersonal=0,newer=0,overwritten=0,changed=false;const missing=[];
+ const report={GN:emptyMimitCounters(),NG:emptyMimitCounters(),unknown:emptyMimitCounters()};
+ const reportFor=st=>report[mimitReportDirection(st,S.st)];
+ let changed=false;
  const snapshotDate=String(data.estrazione||''),snapshotTs=Number(data.snapshotTs)||Date.parse(snapshotDate+'T08:00:00')||0;
  const applyMimitToArea=(st,isPending=false)=>{
-  const m=mimitMatch(st,list);
-  if(!m){missing.push(st.name);return}
+  const bucket=reportFor(st),m=mimitMatch(st,list);
+  if(!m){bucket.missing.push(st.name||'Area senza nome');return}
   if(String(st.mimitId)!==String(m.id)){st.mimitId=m.id;changed=true}
   const stamp=Number(m.ts)||snapshotTs||Date.now();
   const metadata={mode:m.mode||'',snapshotDate,communicatedAt:Number(m.communicatedAt)||0,generatedAt:String(data.generatedAt||'')};
@@ -395,12 +438,12 @@ async function syncMimit(manual){
    st.mimitSnapshotDate=snapshotDate;st.mimitGeneratedAt=metadata.generatedAt;st.mimitCommunicatedAt=metadata.communicatedAt;
    recordPriceObservation(st,m.gpl,stamp,MIMIT_SOURCE,'imported',metadata);if(metaChanged)changed=true;return;
   }
-  if(st.priceOwner!=='user'&&Number(st.ts)>stamp){newer++;return}
+  if(st.priceOwner!=='user'&&Number(st.ts)>stamp){bucket.newer++;return}
   const wasPersonal=st.priceOwner==='user';
   const status=applyImportedPrice(st,m.gpl,MIMIT_SOURCE,stamp,forcePersonal,metadata);
-  if(status==='updated'){updated++;if(isPending)updatedPending++;if(wasPersonal)overwritten++;changed=true}
-  else if(status==='protected'){kept++;changed=true}
-  else if(status==='same'){samePersonal++;changed=true;}
+  if(status==='updated'){bucket.updated++;if(isPending)bucket.updatedPending++;if(wasPersonal)bucket.overwritten++;changed=true}
+  else if(status==='protected'){bucket.kept++;changed=true}
+  else if(status==='same'){bucket.samePersonal++;changed=true;}
  };
  S.st.forEach(st=>applyMimitToArea(st,false));
  S.ign.forEach(st=>applyMimitToArea(st,true));
@@ -408,7 +451,15 @@ async function syncMimit(manual){
  if(changed){save();invalidatePlan();render()}
  const days=mimitSnapshotAgeDays(snapshotDate),ageNote=days===null?'':days<=1?' · dato recente':` · <b class="${days>=3?'er':'wa'}">snapshot di ${days} giorni fa</b>`;
  const generated=data.generatedAt?new Date(data.generatedAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):'non indicato';
- say(`<div class="hint"><b>Prezzi MIMIT · ${esc(mimitSnapshotLabel(data))}</b><br>File elaborato: ${esc(generated)}${ageNote}<br>${updated} prezzi GPL aggiornati${updatedPending?` (di cui ${updatedPending} aree ancora da posizionare)`:''} · ${overwritten} prezzi personali sovrascritti su tua autorizzazione · ${kept} prezzi personali diversi conservati · ${samePersonal} prezzi personali già coincidenti e confermati · ${newer} prezzi più recenti di altre importazioni mantenuti.${missing.length?`<br><b class="wa">${missing.length} aree senza corrispondenza certa</b>: ${esc(missing.join(', '))}. Non sono state aggiornate automaticamente.`:''}</div>`);
+ const total=aggregateMimitCounters(report);
+ const directionHtml=[
+  renderMimitCounters('Genova → Napoli',report.GN),
+  renderMimitCounters('Napoli → Genova',report.NG)
+ ].join('');
+ const unknownHasData=Object.values(report.unknown).some((v)=>typeof v==='number'?v>0:Array.isArray(v)?v.length>0:false);
+ const unknownHtml=unknownHasData?renderMimitCounters('Direzione non determinabile',report.unknown):'';
+ const totalHtml=renderMimitCounters('Totale generale · entrambe le direzioni',total,{total:true});
+ say(`<div class="hint mimit-result"><b>Prezzi MIMIT · ${esc(mimitSnapshotLabel(data))}</b><br>File elaborato: ${esc(generated)}${ageNote}<div class="mimit-report-heading">Esito per direzione</div>${directionHtml}${unknownHtml}${totalHtml}</div>`);
 }
 
 function syncMimitIfDue(){
