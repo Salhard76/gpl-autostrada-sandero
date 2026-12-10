@@ -1,6 +1,6 @@
 
 'use strict';
-const APP_VERSION='2.17.0';
+const APP_VERSION='2.17.2';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
 const ROUTE_TOTAL={GN:702.6,NG:710.7};
 const routeTotal=dir=>ROUTE_TOTAL[dir]??ROUTE_TOTAL.GN;
@@ -294,26 +294,24 @@ function stationPriceTrend(station){
  return{delta,previous:Number(previous.price),current:Number(current.price),at:Number(current.ts),source:current.source||'',owner};
 }
 function directionalImportedMeanTrend(positioned){
- // Non mischiamo fonti diverse: ogni serie confronta MIMIT con MIMIT,
- // Autostrade con Autostrade o Prezzi Benzina con Prezzi Benzina.
- const sources=new Map();
+ const sources=new Map(),sourceStationsBySource=new Map();
  for(const station of positioned){
   const stationKey=String(station.id??workbookAreaKey(station));
   for(const item of Array.isArray(station.priceHistory)?station.priceHistory:[]){
    const source=String(item?.source||'');
    if(item?.owner!=='imported'||!['MIMIT Osservaprezzi','Autostrade.it','Prezzi Benzina'].includes(source)||!priceOK(item.price))continue;
+   // Mantiene la copertura precedente: anche prezzi validi senza timestamp contano.
+   if(!sourceStationsBySource.has(source))sourceStationsBySource.set(source,new Set());
+   sourceStationsBySource.get(source).add(stationKey);
    const ts=Number(item.ts);if(!Number.isFinite(ts)||ts<=0)continue;
    if(!sources.has(source))sources.set(source,new Map());
    const rounds=sources.get(source);if(!rounds.has(ts))rounds.set(ts,new Map());
    rounds.get(ts).set(stationKey,Number(item.price));
   }
  }
- // Una rilevazione è rappresentativa solo se copre almeno il 75% delle aree
- // posizionate (minimo tre); una singola correzione non altera la media.
  const candidates=[];
  for(const [source,group] of sources){
-  const sourceStations=new Set();
-  for(const station of positioned){if((station.priceHistory||[]).some(item=>item?.owner==='imported'&&item.source===source&&priceOK(item.price)))sourceStations.add(String(station.id??workbookAreaKey(station)));}
+  const sourceStations=sourceStationsBySource.get(source)||new Set();
   const minCoverage=Math.max(3,Math.ceil(sourceStations.size*.75));
   const rounds=[...group.entries()].map(([ts,prices])=>({ts,count:prices.size,mean:[...prices.values()].reduce((a,b)=>a+b,0)/prices.size}))
    .filter(x=>x.count>=minCoverage).sort((a,b)=>a.ts-b.ts);
@@ -559,9 +557,11 @@ async function syncMimit(manual){
  const unknownHasData=Object.values(report.unknown).some((v)=>typeof v==='number'?v>0:Array.isArray(v)?v.length>0:false);
  const unknownHtml=unknownHasData?renderMimitCounters('Direzione non determinabile',report.unknown):'';
  const totalHtml=renderMimitCounters('Totale generale · entrambe le direzioni',total,{total:true});
- const malformed=Number(data?.statistiche?.righeCSVAnomaleAnagrafica)||0,malformedPrices=Number(data?.statistiche?.righeCSVAnomalePrezzi)||0;
- const csvWarning=malformed||malformedPrices?`<small class="wa mimit-csv-warning">Attenzione: il file MIMIT ha segnalato ${malformed} righe anomale nell’anagrafica e ${malformedPrices} nel file prezzi. Le righe non interpretabili non sono state usate per gli abbinamenti.</small>`:'';
- say(`<div class="hint mimit-result"><b>Prezzi MIMIT · ${esc(mimitSnapshotLabel(data))}</b><br>File elaborato: ${esc(generated)}${ageNote}<div class="mimit-report-heading">Esito per direzione</div>${directionHtml}${unknownHtml}${totalHtml}${csvWarning}</div>`);
+ // Le righe CSV malformate non contengono dati sufficienti per stabilire se
+ // riguardino una delle nostre aree: non mostriamo quindi un avviso generico.
+ // I conteggi restano nel file prezzi.json per diagnostica; gli eventuali
+ // mancati abbinamenti delle aree preimpostate sono già elencati nel report sopra.
+ say(`<div class="hint mimit-result"><b>Prezzi MIMIT · ${esc(mimitSnapshotLabel(data))}</b><br>File elaborato: ${esc(generated)}${ageNote}<div class="mimit-report-heading">Esito per direzione</div>${directionHtml}${unknownHtml}${totalHtml}</div>`);
 }
 
 function syncMimitIfDue(){

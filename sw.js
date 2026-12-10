@@ -1,4 +1,4 @@
-const CACHE_NAME='gpl-v2-17-0';
+const CACHE_NAME='gpl-v2-17-2';
 const APP_SHELL=['./','index.html','app.js','firebase-config.js','manifest.json','icon-192.png','icon-512.png','icon-512-maskable.png','apple-touch-icon.png'];
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting())

@@ -1,4 +1,4 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.17.0)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.17.2)
 
 ## v2.16.0 — Identità grafica e scheda Informazioni
 
@@ -158,6 +158,12 @@ Il riepilogo resta una vista compatta. La scheda Piano continua a determinare le
 Nota prestazioni: la benzina di supporto è contabilizzata cumulativamente in blocchi da 5 km; ogni tratta che richiede benzina viene arrotondata per eccesso nello stato del calcolo. È prudenziale e può richiedere qualche km di autonomia disponibile in più rispetto al consumo teorico. In un benchmark locale su Node desktop, con 40 aree e 300 km di autonomia benzina, una singola esecuzione del DP è passata da circa 3,45 s (v2.11.1) a circa 0,90 s (v2.12.0). Il confronto completo delle due strategie esegue due calcoli; i tempi effettivi dipendono dal dispositivo e dal numero di aree.
 
 
+## Segnalazioni MIMIT pertinenti (v2.17.1)
+
+- Le righe CSV malformate non generano più un avviso generico nell'app: non essendo interpretabili, non è possibile attribuirle con affidabilità a una delle aree preimpostate.
+- Conteggi ed esempi restano conservati in `prezzi.json` per diagnostica; i controlli di qualità del parser e il blocco delle estrazioni non affidabili restano attivi.
+- Il resoconto MIMIT continua a segnalare le aree effettive delle due tratte che non trovano una corrispondenza certa.
+
 ## Prezzi MIMIT: abbinamenti e conferma manuale (v2.17.0)
 
 - Gli abbinamenti automatici richiedono nome normalizzato e autostrada coincidente; se sono presenti più record vengono verificati anche progressiva chilometrica e posizione. Varianti note come `S.NICOLA` e `MONTE DI QUIESA` sono normalizzate.
@@ -171,3 +177,10 @@ Nota prestazioni: la benzina di supporto è contabilizzata cumulativamente in bl
 
 
 **Nota per gli aggiornamenti GitHub:** il pacchetto ZIP non contiene `prezzi.json` intenzionalmente. Quando carichi i file, non eliminare né sostituire il `prezzi.json` già presente nel repository: è l’archivio aggiornato creato dal workflow MIMIT.
+
+
+## Revisione tecnica consolidata (v2.17.2)
+- Allineata la versione mostrata nell'app alla versione effettiva del codice.
+- Ottimizzato il raggruppamento dei duplicati MIMIT: i confronti geometrici avvengono solo tra impianti con lo stesso nome canonico; alias e criteri di sicurezza restano invariati.
+- Semplificato il calcolo del trend medio per fonte in un'unica scansione, mantenendo la regola di copertura: anche le stazioni con prezzo valido ma timestamp assente concorrono al denominatore.
+- Workflow GitHub Actions mantenuto su `checkout@v7`, `setup-node@v7` e Node.js 24.

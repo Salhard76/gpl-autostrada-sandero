@@ -266,3 +266,30 @@ test('la chiave delle aree pendenti consente di riaprire l’editor prezzo', () 
   assert.equal(ctx.findPendingPriceTarget('chiave-salvata').name, 'Serravalle Sud');
   assert.equal(ctx.findPendingPriceTarget('Serravalle Sud|GN|A11|35.5').name, 'Serravalle Sud');
 });
+
+
+test('le anomalie CSV generiche non vengono mostrate nell’app ma restano nei dati tecnici', () => {
+  assert.doesNotMatch(app, /mimit-csv-warning|righe anomale nell’anagrafica/);
+  const parser = readFileSync(new URL('../scripts/prezzi.mjs', import.meta.url), 'utf8');
+  assert.match(parser, /righeCSVAnomaleAnagrafica/);
+  assert.match(parser, /righeCSVAnomalePrezzi/);
+  assert.match(parser, /CSV MIMIT non affidabile/);
+  assert.match(app, /Aree senza corrispondenza certa/);
+});
+
+
+test('il trend medio conserva la copertura delle stazioni con timestamp non valido', () => {
+  const ctx = context({ workbookAreaKey: station => String(station.id) });
+  vm.runInContext(section('function directionalImportedMeanTrend(positioned)', '/* I prezzi inseriti'), ctx);
+  const source = 'MIMIT Osservaprezzi';
+  const history = (price, ts) => ({ price, ts, source, owner: 'imported' });
+  const positioned = [
+    { id: 'A', priceHistory: [history(0.90, 0), history(0.89, 0)] },
+    { id: 'B', priceHistory: [history(0.91, 0), history(0.90, 0)] },
+    { id: 'C', priceHistory: [history(0.92, 100), history(0.91, 200)] },
+    { id: 'D', priceHistory: [history(0.93, 100), history(0.92, 200)] },
+    { id: 'E', priceHistory: [history(0.94, 100), history(0.93, 200)] }
+  ];
+  // Cinque stazioni concorrono alla copertura, ma solo tre hanno timestamp validi.
+  assert.equal(ctx.directionalImportedMeanTrend(positioned), null);
+});

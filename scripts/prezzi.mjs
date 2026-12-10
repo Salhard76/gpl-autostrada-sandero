@@ -167,12 +167,17 @@ function choosePublishedMode(prices, snapshotTs) {
 }
 
 export function collapseDuplicatePhysicalStations(stations, snapshotTs) {
-  const groups = [];
+  // Il nome canonico è già un requisito di samePhysicalPlant: bucket per nome.
+  const buckets = new Map();
   for (const station of stations || []) {
-    const group = groups.find(items => samePhysicalPlant(items[0], station));
+    const key = canonicalPlantName(station?.nome);
+    if (!buckets.has(key)) buckets.set(key, []);
+    const candidates = buckets.get(key);
+    const group = candidates.find(items => samePhysicalPlant(items[0], station));
     if (group) group.push(station);
-    else groups.push([station]);
+    else candidates.push([station]);
   }
+  const groups = [...buckets.values()].flat();
   return groups.map(items => {
     if (items.length === 1) return items[0];
     const modes = {};

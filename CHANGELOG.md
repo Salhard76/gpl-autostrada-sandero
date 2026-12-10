@@ -1,3 +1,11 @@
+## v2.17.2 — Consolidamento tecnico e coerenza versione (10 dicembre 2026)
+- Corretta la versione interna mostrata nella scheda Informazioni: ora coincide con quella dell'interfaccia (`2.17.2`).
+- Ottimizzato il raggruppamento dei duplicati fisici MIMIT tramite bucket per nome canonico. Restano invariati alias, controllo autostrada, coordinate e progressiva chilometrica.
+- Rifatto in un'unica scansione il calcolo del trend medio per fonte. Preservata la soglia di copertura precedente, che conta anche stazioni con prezzo valido ma timestamp non utilizzabile.
+- Confermati `actions/checkout@v7`, `actions/setup-node@v7` e Node.js 24.
+- Nessuna modifica a Firebase, alle regole Firestore o ai dati prezzi personali; `prezzi.json` non è incluso nel pacchetto.
+- Cache Service Worker aggiornata a `gpl-v2-17-2`.
+
 ## v2.16.0 — Identità grafica e scheda Informazioni (10 dicembre 2026)
 - Nuova icona applicativa personalizzata: emblema geometrico metallico ispirato all’identità Dacia, goccia GPL e strada su fondo verde. Versioni 192 px, 512 px e maskable distinte.
 - L’icona è utilizzata nel manifest PWA, come icona browser, icona Apple Touch e nell’intestazione compatta.
@@ -7,6 +15,13 @@
 - Cache Service Worker aggiornata a `gpl-v2-16-0`.
 
 # CHANGELOG — GPL Autostrada Sandero
+
+## v2.17.1 — Segnalazioni MIMIT pertinenti (10 dicembre 2026)
+- Rimossa dal messaggio di aggiornamento la segnalazione generica sul numero di righe CSV anomale: il parser non può stabilire a quale area preimpostata appartengano righe che non riesce a interpretare.
+- I contatori e gli esempi delle righe anomale restano nel file tecnico `prezzi.json`; le protezioni sulla qualità dei CSV e il blocco delle estrazioni non affidabili non cambiano.
+- Il resoconto continua a mostrare le aree effettivamente previste nelle tratte che non trovano una corrispondenza MIMIT certa, senza abbinamenti per supposizione.
+- Cache Service Worker aggiornata a `gpl-v2-17-1`.
+
 
 ## v2.17.0 — Verifica MIMIT e gestione prezzi manuali (10 dicembre 2026)
 - Abbinamento MIMIT più prudente: nome normalizzato, autostrada obbligatoriamente coincidente e controllo delle progressive quando disponibili; introdotti alias limitati per San Nicola e Monte di Quiesa.
