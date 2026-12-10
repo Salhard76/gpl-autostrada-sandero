@@ -213,6 +213,46 @@ function applyImportedPrice(station,price,source,stamp,force=false){
  station.gpl=price;station.ts=stamp;station.src=source;station.priceOwner='imported';applyWorkbookMetadata(station,source);return 'updated';
 }
 
+/* ---------- prezzi automatici: prezzi.json generato ogni giorno dai dati aperti MIMIT (IODL 2.0) ---------- */
+const MIMIT_SOURCE='MIMIT Osservaprezzi',MIMIT_KEY='gplapp.mimitSync',MIMIT_EVERY=12*36e5;
+const mimitNorm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\([^)]*\)/g,'').replace(/[^a-z0-9]/g,'');
+function mimitMatch(station,list){
+ if(station.mimitId){const known=list.filter(x=>String(x.id)===String(station.mimitId));if(known.length)return known[0]}
+ const key=mimitNorm(station.name);if(key.length<4)return null;
+ let pool=list.filter(x=>mimitNorm(x.nome)===key);
+ if(!pool.length)pool=list.filter(x=>{const n=mimitNorm(x.nome);return n.length>=6&&(n.includes(key)||key.includes(n))});
+ if(!pool.length)return null;
+ const sameRoad=pool.filter(x=>road(x.indirizzo)===road(station.ramo));
+ return(sameRoad.length?sameRoad:pool).sort((a,b)=>(b.ts||0)-(a.ts||0))[0];
+}
+async function syncMimit(manual){
+ const say=h=>{if(manual)$('#autor').innerHTML=h};
+ let data;
+ try{const r=await fetch('prezzi.json',{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);data=await r.json()}
+ catch(e){say('<div class="issue-box"><b class="er">Prezzi automatici non disponibili</b><small>Non riesco a leggere prezzi.json (offline o file non ancora pubblicato).</small></div>');return}
+ const list=(Array.isArray(data?.impianti)?data.impianti:[]).filter(x=>x&&x.nome&&priceOK(x.gpl));
+ if(!list.length){say('<div class="issue-box"><b class="wa">Nessun prezzo nel file</b><small>Su GitHub apri Actions, scegli “Aggiorna prezzi GPL” e premi Run workflow.</small></div>');return}
+ let updated=0,kept=0,newer=0,changed=false;const missing=[];
+ S.st.forEach(st=>{
+  const m=mimitMatch(st,list);
+  if(!m){missing.push(st.name);return}
+  if(String(st.mimitId)!==String(m.id)){st.mimitId=m.id;changed=true}
+  const stamp=Number(m.ts)||Date.parse(data.estrazione)||Date.now();
+  if(st.src===MIMIT_SOURCE&&st.priceOwner!=='user'&&Number(st.ts)===stamp&&Math.abs(Number(st.gpl)-m.gpl)<.0005)return;
+  if(st.priceOwner!=='user'&&Number(st.ts)>stamp){newer++;return}
+  const status=applyImportedPrice(st,m.gpl,MIMIT_SOURCE,stamp,false);
+  if(status==='updated'){updated++;changed=true}else if(status==='protected'){kept++;changed=true}
+ });
+ localStorage.setItem(MIMIT_KEY,String(Date.now()));
+ if(changed){save();invalidatePlan();render()}
+ const day=data.estrazione?data.estrazione.split('-').reverse().join('/'):'data non indicata';
+ say(`<div class="hint"><b>Prezzi MIMIT · estrazione ${esc(day)}</b><br>${updated} prezzi GPL aggiornati · ${kept} personali conservati · ${newer} già più recenti.${missing.length?`<br><b class="wa">${missing.length} aree senza corrispondenza</b>: ${esc(missing.join(', '))}.`:''}</div>`);
+}
+function syncMimitIfDue(){
+ if(navigator.onLine===false||document.visibilityState==='hidden')return;
+ if(Date.now()-(+localStorage.getItem(MIMIT_KEY)||0)>MIMIT_EVERY)syncMimit(false);
+}
+
 /* ---------- importazione liste: Autostrade.it e testo copiato da Prezzi Benzina ---------- */
 function parseEvents(seg){
  const out=[],re=/dalle ore\s+(\d{1,2}):(\d{2})\s+alle ore\s+(\d{1,2}):(\d{2})\s+dal giorno\s+(\d{1,2})\/(\d{1,2})\/(\d{4})\s+al giorno\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/gi;
@@ -1239,6 +1279,8 @@ function init(){
  PLAN_DRAFT_IDS.forEach(id=>{const el=$('#'+id);el.addEventListener('input',()=>markPlanDraft(id));el.addEventListener('change',()=>{markPlanDraft(id);invalidatePlan()})});
  $('#sets').addEventListener('input',e=>{if(e.target.matches('input[data-k]'))e.target.dataset.dirty='1'});
  document.addEventListener('visibilitychange',refreshAutomaticDeparture);window.addEventListener('pageshow',refreshAutomaticDeparture);
+ document.addEventListener('visibilitychange',syncMimitIfDue);
+ $('#auto').onclick=()=>syncMimit(true);
  $('#list').onclick=e=>{const el=e.target.closest('.pr');if(!el)return;const x=S.st.find(s=>s.id==el.dataset.id);if(!x)return;const v=prompt('Prezzo GPL €/L per '+x.name,x.gpl||'');if(v===null)return;const n=num(v);if(priceOK(n)){const stamp=Date.now();recordPriceObservation(x,n,stamp,'inserito da te','user');x.gpl=n;x.ts=stamp;x.src='inserito da te';x.priceOwner='user';x.importMissingGpl=false;x.importIssues=(x.importIssues||[]).filter(v=>!/prezzo GPL non presente|prezzo GPL presente ma non riconosciuto|mantenuto il tuo prezzo personale/i.test(v));save();invalidatePlan();render()}else alert('Prezzo non valido. Usa un valore tra 0,300 e 3,000 €/L.')};
  $$('#importDirs button').forEach(b=>b.onclick=()=>{IMPORT_DIR=b.dataset.importDir;$$('#importDirs button').forEach(x=>x.classList.toggle('on',x===b));$('#importDirLabel').textContent=IMPORT_DIR==='GN'?'Genova → Napoli':'Napoli → Genova'});
  $('#imp').onclick=()=>{
@@ -1295,6 +1337,6 @@ function init(){
   summary.dir=S.trip.dir;summary.initialEstimate=S.trip.initialEstimate||null;S.trips.push(summary);S.log=[];S.rd=[];S.trip.pos=0;S.trip.g='';S.trip.b='';S.trip.initialEstimate=null;S.trip.lastPlan=null;S.trip.startOdo=null;$('#endOdo').value='';$('#endG').value='';$('#endB').value='';$('#endElapsed').value='';$('#endDriving').value='';save();invalidatePlan();render()
  };
  $('#csv').onclick=()=>{const cols=['data','carburante','litri','prezzo_eur_l','totale_eur','dove','contachilometri','pieno','prezzo_riferimento_eur_l','km_percorso_da_ultimo_rifornimento','km_contachilometri_da_ultimo_rifornimento','sosta_prevista','distanza_prevista_km','litri_previsti','autonomia_gpl_prevista_all_arrivo_km','autonomia_gpl_reale_all_arrivo_km','autonomia_benzina_prevista_all_arrivo_km','autonomia_benzina_reale_all_arrivo_km'];const rows=S.log.map(x=>{const c=S.learn.comparisons.find(y=>y.t===x.comparison);return[new Date(x.t).toISOString(),x.f,x.L,x.p,costOf(x),x.w,x.odo??'',x.full?'si':'no',x.quote??'',x.routeDelta??'',x.odometerDelta??'',c?.plannedStation??'',c?.plannedDistance??'',c?.plannedLitres??'',c?.predictedArrivalG??'',c?.actualArrivalG??'',c?.predictedArrivalB??'',c?.actualArrivalB??''].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')});const csv=[cols.join(';'),...rows].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rifornimenti-e-confronto-stime.csv';a.click();URL.revokeObjectURL(a.href)};
- tab('piano');render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});initCloud();
+ tab('piano');render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});initCloud();syncMimitIfDue();
 }
 init();

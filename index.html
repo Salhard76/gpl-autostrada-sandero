@@ -64,7 +64,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 </style>
 </head>
 <body>
-<header><div class="head"><div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div><small>v2.13.1</small></div></header>
+<header><div class="head"><div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div><small>v2.14.0</small></div></header>
 <main>
 <section id="t-piano" class="tab">
  <div class="card">
@@ -85,6 +85,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  <details class="card"><summary>Aree e prezzi lungo il percorso</summary><div id="list"></div></details>
 </section>
 <section id="t-prezzi" class="tab" hidden>
+ <div class="card">
+  <h3>Prezzi automatici</h3>
+  <small>Prezzo GPL delle aree autostradali dai dati aperti del Ministero (MIMIT), aggiornati ogni giorno con i valori delle 8 del giorno prima. I prezzi inseriti da te non vengono mai sovrascritti.</small>
+  <button class="pri" id="auto">Aggiorna prezzi</button><div id="autor" aria-live="polite"></div>
+ </div>
  <div class="card">
   <h3>Aggiorna prezzi GPL</h3>
   <small>Incolla la lista copiata da Autostrade. Importo solo prezzo GPL, nome e posizione dell’area e chiusure di area che toccano la fascia 07:00–22:00. Tutti gli altri carburanti e i servizi vengono ignorati.</small>

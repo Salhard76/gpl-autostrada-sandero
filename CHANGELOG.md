@@ -1,5 +1,12 @@
 # CHANGELOG — GPL Autostrada Sandero
 
+## v2.14.0 — Prezzi automatici MIMIT (10 dicembre 2026)
+- Nuovo pulsante «Aggiorna prezzi» nella scheda Prezzi e aggiornamento automatico all'apertura (se l'ultimo ha più di 12 ore).
+- Lavoro giornaliero GitHub Actions (`.github/workflows/prezzi.yml`, `scripts/prezzi.mjs`) che genera `prezzi.json` dai dati aperti del Ministero: impianti autostradali con prezzo GPL.
+- Abbinamento delle aree per nome (con ramo autostradale come criterio di scelta e id ricordato); duplicati risolti con il prezzo comunicato più di recente.
+- Prezzi inseriti da te e prezzi già più recenti non vengono sovrascritti; aree senza corrispondenza elencate.
+- Cache Service Worker `gpl-v2-14-0`.
+
 ## v2.13.1 — Versione consolidata (9 dicembre 2026)
 - Fusione della 2.13.0 (progressive e distanze totali per direzione) con il confronto in costo netto della 2.12.1.
 - Migrazione estesa alla posizione del viaggio in corso (locale e cloud): un'area già superata non torna davanti dopo l'aggiornamento delle progressive.

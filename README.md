@@ -1,4 +1,4 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.13.1)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.14.0)
 
 PWA compatta e ottimizzata per smartphone per pianificare le soste GPL sulla tratta Genova ⇄ Napoli. Mantiene Firebase/Google Sign-In e la sincronizzazione privata PC ↔ telefono.
 
@@ -43,6 +43,17 @@ service cloud.firestore {
 
 I dati locali vengono salvati in `localStorage` e copiati in un backup locale prima della prima unione cloud. I documenti Firestore sono divisi in `base`, `areas`, `records` e `learning`. La serializzazione ricorsiva codifica gli array annidati con un marcatore reversibile: Firestore non accetta array direttamente contenuti in altri array, anche se questi compaiono in oggetti di viaggio o piani memorizzati. Al download i valori vengono ripristinati nella struttura originale.
 
+## v2.14.0 — Prezzi automatici (MIMIT)
+
+Il prezzo GPL delle aree autostradali si aggiorna senza incollare liste, dai dati aperti del Ministero (MIMIT, Osservaprezzi carburanti, licenza IODL 2.0). I valori sono quelli in vigore alle 8 del giorno prima. Un lavoro giornaliero di GitHub Actions scarica i file del ministero e pubblica `prezzi.json` (solo impianti autostradali con GPL, circa 10 KB); l'app lo legge dallo stesso sito.
+
+Attivazione, una sola volta:
+1. Carica nel repository, mantenendo le cartelle, `.github/workflows/prezzi.yml`, `scripts/prezzi.mjs` e `prezzi.json`.
+2. Su GitHub apri **Actions → Aggiorna prezzi GPL → Run workflow**. Da quel momento gira da solo ogni giorno (circa 09:25 in inverno, 10:25 in estate). Se il caricamento del file fallisce per permessi, in Settings → Actions → General imposta Workflow permissions su Read and write.
+3. Nell'app, scheda **Prezzi → Aggiorna prezzi**. All'apertura l'aggiornamento parte da solo se l'ultimo ha più di 12 ore.
+
+Regole: le aree si abbinano per nome (l'abbinamento si ricorda); se un'area ha più impianti con lo stesso nome vince il prezzo comunicato più di recente. I prezzi inseriti da te non vengono mai sovrascritti, né quelli già più recenti di quello del ministero. Le aree senza corrispondenza sono elencate sotto il pulsante. La lista incollata da Autostrade resta disponibile come alternativa.
+
 ## v2.13.1 — Versione consolidata
 
 Unisce le progressive ricalcolate della 2.13.0 (Genova → Napoli 702,6 km; Napoli → Genova 710,7 km, distanza totale specifica per direzione) con il confronto in costo netto della 2.12.1.
@@ -62,7 +73,7 @@ Nel confronto fra “prezzo migliore subito” e “spesa complessiva ottimizzat
 - Al ritorno in primo piano, l’orario di partenza automatico viene aggiornato; un orario modificato manualmente resta invariato.
 - Ottimizzatore con benzina di supporto conteggiata cumulativamente in blocchi prudenziali da 5 km. Il piano principale propone una prima pompa entro la finestra GPL prudenziale; il piano economico complessivo può valutare anche l'uso di benzina prima della prima pompa e lo segnala esplicitamente quando supera quella finestra.
 - Il Piano confronta “miglior prezzo raggiungibile subito” e “piano ottimizzato per l’intero viaggio”, mostrando prima sosta, rifornimenti stimati e differenza dell’indice economico. Il primo è vincolato alla finestra GPL prudenziale; l'alternativa economica può usare benzina prima della prima pompa e viene segnalata come scelta non equivalente alla sosta GPL sicura. Il comando per selezionare la prima sosta alternativa è mostrato soltanto quando questa rientra nella finestra prudenziale.
-- Service Worker network-first per le risorse dello stesso dominio, con fallback cache offline e cache versionata v2.13.1.
+- Service Worker network-first per le risorse dello stesso dominio, con fallback cache offline e cache versionata v2.14.0.
 - Manifest con icone separate per uso normale e maskable.
 - Rilascio ripulito: test automatici esclusi dallo ZIP utente.
 
@@ -72,7 +83,7 @@ Nel confronto fra “prezzo migliore subito” e “spesa complessiva ottimizzat
 2. Nel repository GitHub usa **Code → Add file → Upload files**.
 3. Carica i file contenuti nella cartella, sostituendo quelli esistenti nella radice.
 4. Fai **Commit changes**.
-5. Apri il sito e aggiorna; il Service Worker usa una cache nuova `gpl-v2-13-1`.
+5. Apri il sito e aggiorna; il Service Worker usa una cache nuova `gpl-v2-14-0`.
 
 Non cancellare i dati del browser e non cambiare repository/indirizzo: il primo dispositivo conserva il backup locale prima della sincronizzazione.
 
