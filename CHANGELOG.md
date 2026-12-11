@@ -1,11 +1,27 @@
+# CHANGELOG — GPL Autostrada Sandero
+
+## v2.20.2 — Affidabilità sincronizzazione e controllo autonomia (11 dicembre 2026)
+- La sincronizzazione MIMIT distingue prezzi effettivamente cambiati da metadati: una variazione del solo `generatedAt` non invalida il piano e non genera salvataggi/sincronizzazioni superflui.
+- Se il viaggio è in corso (posizione oltre zero, rifornimenti/log presenti o preventivo iniziale attivo), l'import manuale conserva il piano corrente e salva i dati localmente; il nuovo listino sarà disponibile ai successivi ricalcoli. Anche la sincronizzazione cloud viene differita durante il viaggio e riprende alla chiusura, per non sovrascrivere il piano in uso.
+- L'importazione MIMIT dall'app è ora manuale tramite **Aggiorna prezzi**. GitHub continua a preparare `prezzi.json` alle 06:20 e alle 10:00 Europe/Rome e con avvio manuale da Actions.
+- Il livello benzina predefinito (50% di 50 L) è mostrato come stima non misurata e richiede conferma esplicita prima di entrare nel piano. L'autonomia letta dal cruscotto, se inserita, prevale; la conferma viene azzerata quando cambiano livello, capacità o consumo benzina e a ogni nuovo viaggio.
+- L'anagrafica e il file prezzi MIMIT possono differire al massimo di un giorno; la data del file prezzi resta la data dello snapshot e il disallineamento viene registrato. Oltre un giorno l'import viene bloccato.
+- I test della app sono separati dai test del parser MIMIT: un errore UI non blocca la generazione dei prezzi. Aggiunti test per piano in viaggio, conferma benzina e disallineamento MIMIT.
+- Service Worker: fallback offline alla shell soltanto per richieste di navigazione; richieste di JS/JSON/CSS non ricevono più index.html come risposta di ripiego.
+- Workflow GitHub: rebase prima del push per riallinearsi a commit concorrenti. Normalizzazione dei nomi MIMIT condivisa tra app e parser.
+- Sincronizzazione cloud ulteriormente protetta: gli aggiornamenti pianificati vengono accodati senza timer durante il viaggio; se il viaggio inizia mentre una transazione è già in corso, la risposta remota non viene applicata al dispositivo. La sincronizzazione riprende al salvataggio di chiusura.
+- Documentazione allineata al conteggio test e ai limiti esistenti di sincronizzazione Firestore (soglia prudenziale 850 KB per documento); nessuna modifica alle regole o alla configurazione Firebase.
+- Verifica finale: **56/56 test superati**; sintassi JavaScript verificata per app, parser MIMIT, service worker e normalizzatore condiviso.
+- Cache Service Worker aggiornata a `gpl-v2-20-2`.
+
 ## v2.20.1 — Collegamenti Prezzi Benzina completi
+
 
 - Aggiunti gli ID verificati di Arno Ovest (8600) e San Nicola Ovest (11027), mancanti nella mappa della versione precedente.
 - Il pulsante Prezzi Benzina compare ora in tutte le schede area, incluse le anomalie e le aree in attesa di posizionamento.
 - Per le aree con ID verificato apre direttamente la scheda del distributore; per quelle senza ID propone l'apertura della ricerca generale Prezzi Benzina, senza inventare identificativi.
 - Aggiornata la cache Service Worker a `gpl-v2-20-1`.
 
-# CHANGELOG — GPL Autostrada Sandero
 
 ## v2.20.0 — Doppio carburante, sicurezza e leggibilità
 - Aggiunta stima automatica della benzina quando il campo autonomia benzina viene lasciato vuoto: capacità iniziale configurata a 50 L e livello predefinito al 50% (circa 25 L), con autonomia derivata dal consumo benzina configurato/appreso. Un valore inserito dal cruscotto continua ad avere precedenza.
@@ -57,9 +73,6 @@
 - Informazioni dinamiche: valori di consumo/capacità letti dalle impostazioni correnti, contatori aree/prezzi e stato cloud aggiornati all’apertura della scheda.
 - Dialog accessibile e responsive, chiudibile dal pulsante, cliccando fuori o con Esc.
 - Cache Service Worker aggiornata a `gpl-v2-16-0`.
-
-# CHANGELOG — GPL Autostrada Sandero
-
 
 ## v2.17.1 — Segnalazioni MIMIT pertinenti (10 dicembre 2026)
 - Rimossa dal messaggio di aggiornamento la segnalazione generica sul numero di righe CSV anomale: il parser non può stabilire a quale area preimpostata appartengano righe che non riesce a interpretare.

@@ -1,15 +1,28 @@
-# GPL Autostrada Sandero · v2.20.1
+# GPL Autostrada Sandero · v2.20.2
 
-La versione 2.20.1 corregge i collegamenti Prezzi Benzina e conserva le funzioni del doppio carburante, dello stato di sicurezza GPL, del tema azzurro chiaro, del backup completo e del controllo diagnostico.
+La versione 2.20.2 consolida la sincronizzazione MIMIT, la protezione del piano durante il viaggio, la conferma esplicita della benzina stimata e i controlli offline. Conserva i collegamenti Prezzi Benzina, il report PRE-VIAGGIO, il doppio carburante, il tema azzurro, il backup e la diagnostica.
 
-- Serbatoio benzina configurabile (predefinito 50 L) e livello iniziale predefinito 50%. Se non viene inserita l'autonomia benzina del cruscotto, il piano stima i km teorici dai litri e dal consumo benzina configurato/appreso.
+- Serbatoio benzina configurabile (predefinito 50 L) e livello iniziale predefinito 50%. Se non viene inserita l'autonomia benzina del cruscotto, l'app propone una stima dai litri e dal consumo configurato/appreso; richiede conferma esplicita prima di usarla nel piano.
 - La benzina resta supporto di continuità: la riserva GPL protetta continua a guidare la scelta delle soste. La stima benzina non è una garanzia di autonomia reale.
 - Aggiunto un indicatore semaforico che confronta la sosta GPL più vicina con la finestra prudenziale.
 - Tema azzurro chiaro con caratteri leggermente più grandi e colori semantici per GPL, benzina, prezzi e avvisi.
 - Avviso offline più visibile; le funzioni locali e i dati salvati restano consultabili senza rete, mentre aggiornamento MIMIT e sincronizzazione richiedono connessione.
 - Aggiunta esportazione di backup completo JSON e controllo diagnostico non distruttivo.
 - Firebase, regole Firestore e file `prezzi.json` non sono modificati.
-- Verifica tecnica del rilascio: 44 test automatici superati; controlli sintattici JavaScript e integrità HTML/CSS/manifest eseguiti. La prova finale su telefono reale resta da fare dopo la pubblicazione.
+- Import prezzi MIMIT nell'app solo su richiesta, dal pulsante **Aggiorna prezzi**; lo snapshot automatico GitHub viene preparato alle 06:20 e alle 10:00 Europe/Rome.
+- Durante un viaggio l'import MIMIT conserva il piano mostrato; i nuovi prezzi vengono salvati localmente e diventano la base dei successivi ricalcoli. Anche la sincronizzazione cloud viene differita mentre il viaggio è attivo e riprende dopo la chiusura.
+- L'anagrafica MIMIT può avere uno scarto massimo di un giorno rispetto al file prezzi; la data del file prezzi determina lo snapshot. Scarti maggiori bloccano la pubblicazione.
+- La stima benzina (non una lettura reale) richiede conferma prima di essere usata nel piano. Ogni modifica a serbatoio, livello o consumo invalida la conferma.
+- Limite di sicurezza Firestore: ogni documento esportato è controllato prima della scrittura e non supera la soglia prudenziale interna di 850 KB. Il backup JSON completo resta consigliato; lo storico non viene cancellato automaticamente.
+- I test app e i test del parser prezzi sono in job separati: una regressione dell’interfaccia non blocca la pubblicazione del listino.
+- Verifica tecnica del rilascio: **56 test automatici superati**, controlli `node --check` su app, parser, service worker e modulo di normalizzazione; test di regressione per MIMIT, piano, benzina, cloud e fallback offline. La prova finale su telefono reale resta necessaria dopo la pubblicazione.
+
+## v2.20.1 — Collegamenti Prezzi Benzina completi
+- ID diretti verificati per le aree della mappa; pulsante disponibile in tutte le schede area.
+- Ricerca Prezzi Benzina come fallback quando manca un ID verificato.
+
+## v2.20.0 — Doppio carburante e nuova interfaccia
+- Stima benzina configurabile, riserva GPL protetta, indicatore semaforico, tema azzurro e backup.
 
 ## v2.19.2 — Link Prezzi Benzina su tutte le aree
 - Pulsante diretto nella lista di ogni area della tratta quando è disponibile un ID verificato.
@@ -22,7 +35,7 @@ La versione 2.20.1 corregge i collegamenti Prezzi Benzina e conserva le funzioni
 - Le aree senza corrispondenza certa non ricevono un link. I codici sono abbinati a direzione, nome, ramo e chilometraggio, evitando schede omonime non pertinenti.
 - Nessuna modifica alle regole di priorità dei prezzi manuali o alla sincronizzazione Firebase.
 
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.20.1)
+## Cronologia delle versioni precedenti
 
 ## v2.16.0 — Identità grafica e scheda Informazioni
 
@@ -50,7 +63,7 @@ Dopo un aggiornamento MIMIT, il messaggio di esito mostra due sezioni distinte �
 
 ## v2.15.2 — Gestione dei prezzi personali e verifiche
 
-Quando premi **Aggiorna prezzi** e la nuova rilevazione MIMIT trova un prezzo che hai inserito o confermato personalmente, l'app chiede se vuoi sovrascriverlo. La scelta vale indipendentemente dalla data del tuo prezzo. La stessa domanda compare quando importi una lista Autostrade.it o Prezzi Benzina che entra in conflitto con un tuo prezzo. Se scegli di mantenere il tuo dato, resta prioritario; se autorizzi la sovrascrittura, viene conservato anche il precedente valore nello storico. Le sincronizzazioni automatiche in background non chiedono conferma e non sovrascrivono i prezzi personali.
+Quando premi **Aggiorna prezzi** o importi manualmente una lista Autostrade.it/Prezzi Benzina, se un prezzo in arrivo è diverso da un prezzo inserito o confermato personalmente, l'app chiede se vuoi sovrascriverlo. Se mantieni il tuo dato, resta prioritario; se autorizzi la sostituzione, il valore precedente viene conservato nello storico. Dalla v2.20.2 l'importazione MIMIT nell'app non parte più in background: viene avviata soltanto dal pulsante manuale.
 
 Nella sezione **Aree da verificare** ogni prezzo mostra la propria provenienza: automatico MIMIT, Autostrade, PB, inserito manualmente o confermato da te. Per un prezzo importato che ritieni corretto puoi premere **Conferma prezzo**: da quel momento viene trattato come tuo prezzo personale e le successive importazioni non lo sostituiscono senza una nuova autorizzazione. Le aree senza prezzo mantengono l'azione per inserirlo manualmente. Le chiusure sono riassunte con data e fascia oraria, mentre le segnalazioni non interpretabili restano evidenziate.
 
@@ -64,7 +77,7 @@ PWA compatta e ottimizzata per smartphone per pianificare le soste GPL sulla tra
 - Self e servito sono conservati separatamente. Per ogni modalità si prende la comunicazione più recente; il prezzo esposto è il più basso tra le modalità presenti nello snapshot, con modalità e ultima comunicazione visibili.
 - La data dello snapshot (ore 08:00 della data `Estrazione`) è distinta dalla data/ora di comunicazione del gestore e dall'ora in cui GitHub ha elaborato il file. I prezzi personali mantengono sempre la priorità.
 - La media di tratta e lo storico prezzi includono anche MIMIT, ma ogni fonte viene confrontata soltanto con rilevazioni della stessa fonte.
-- L'app controlla i prezzi all'apertura/ritorno in primo piano e quando torna la connessione; il pulsante manuale resta disponibile.
+- Comportamento storico della v2.15: l'app controllava i prezzi all'apertura/ritorno in primo piano e al ripristino della connessione. Dalla v2.20.2 questi avvii automatici sono stati rimossi: l'import MIMIT nell'app è solo manuale.
 - GitHub Actions tenta l'aggiornamento alle **06:20** (pre-partenza) e alle **10:00** (secondo tentativo), ora italiana `Europe/Rome`, più l'avvio manuale da GitHub Actions.
 
 ### Partenze alle 07:00–08:00: cosa aspettarsi

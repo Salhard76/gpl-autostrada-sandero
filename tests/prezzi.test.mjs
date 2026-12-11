@@ -25,6 +25,20 @@ idImpianto|descCarburante|prezzo|isSelf|dtComu
 1002|GPL|0.700|0|09/12/2026 10:00:00
 `;
 
+
+test('accetta un giorno di disallineamento anagrafica/prezzi usando la data del file prezzi', () => {
+  const newerRegistry = registry.replace('2026-12-10', '2026-12-11');
+  const data = buildMimitPrices(newerRegistry, prices, '2026-12-11T09:00:00+01:00');
+  assert.equal(data.estrazione, '2026-12-10');
+  assert.equal(data.anagraficaEstrazione, '2026-12-11');
+  assert.equal(data.disallineamentoAnagraficaGiorni, 1);
+});
+
+test('rifiuta un disallineamento MIMIT superiore a un giorno', () => {
+  const oldRegistry = registry.replace('2026-12-10', '2026-12-12');
+  assert.throws(() => buildMimitPrices(oldRegistry, prices), /scarto 2 giorni/);
+});
+
 test('parser delimitato gestisce separatori e virgolette dentro i campi', () => {
   const rows = parseDelimited('a|b|c\n1|"campo con | separatore"|"virgolette ""doppie"""', '|');
   assert.deepEqual(rows, [['a', 'b', 'c'], ['1', 'campo con | separatore', 'virgolette "doppie"']]);

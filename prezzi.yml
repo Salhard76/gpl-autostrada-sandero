@@ -1,13 +1,10 @@
 name: Aggiorna prezzi GPL
 
 on:
-  # Prima finestra: prepara il file prima delle partenze mattutine (06:20 italiane).
-  # Usa l'ultima estrazione già pubblicata; la data del relativo snapshot è riportata in prezzi.json.
+  # Prepara il file prima delle partenze e riprova dopo la pubblicazione MIMIT.
   schedule:
     - cron: '20 6 * * *'
       timezone: 'Europe/Rome'
-    # Secondo tentativo dopo le 08:00: acquisisce il nuovo file se il MIMIT lo ha già pubblicato;
-    # altrimenti mantiene l'ultima estrazione disponibile.
     - cron: '0 10 * * *'
       timezone: 'Europe/Rome'
   workflow_dispatch:
@@ -20,20 +17,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # La validazione dell'app è indipendente: un suo errore non blocca il dataset MIMIT.
+  app-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verifica applicazione e service worker
+        run: |
+          node --check app.js
+          node --check sw.js
+          node --test tests/app-review.test.mjs tests/sw.test.mjs
+
   prezzi:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Verifica codice e parser MIMIT
+      - name: Verifica parser e test prezzi MIMIT
         run: |
-          node --check app.js
           node --check scripts/prezzi.mjs
-          node --test
+          node --test tests/prezzi.test.mjs
       - name: Genera prezzi GPL da MIMIT
         run: node scripts/prezzi.mjs
       - name: Pubblica prezzi.json
@@ -43,4 +59,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add prezzi.json
           git commit -m "Prezzi GPL MIMIT aggiornati"
-          git push
+          # Riallinea il commit generato con eventuali modifiche caricate su GitHub nel frattempo.
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

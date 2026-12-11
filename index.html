@@ -132,7 +132,7 @@ small{font-size:12px;line-height:1.45}
 button{font-size:15px}
 nav button{font-size:11px}
 .fuel-gpl-label{color:#08785d}.fuel-petrol-label{color:var(--petrol)}.route-label{color:var(--blue)}.price-label{color:var(--price)}.source-label{color:var(--violet)}
-.fuel-petrol-note{color:#8a5a18;margin-top:5px}
+.fuel-petrol-note{color:#8a5a18;margin-top:5px}.petrol-confirm-row{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid #e6d5b3;border-radius:8px;background:#fff9ed}.petrol-confirm-row input{width:19px;min-width:19px;min-height:19px;margin:1px 0 0;accent-color:#966118}.petrol-confirm-row label{font-size:13px;font-weight:700;color:#80520e}
 .fuel-safety{padding:10px 12px;border-radius:10px;margin:8px 0;border-left:4px solid var(--blue);background:#e8f3fa}
 .fuel-safety b{display:block;color:#245b7e;font-size:14px}
 .fuel-safety small{color:#405c70;margin-top:3px}
@@ -189,7 +189,8 @@ nav button{font-size:11px}
   <details><summary>Altri parametri <span class="summary-note">benzina · margine · partenza</span></summary>
    <div class="g" style="margin-top:8px">
     <label class="fuel-petrol-label">Autonomia benzina (km) · facoltativa<input id="ib" type="number" inputmode="numeric" min="0" placeholder="Stima automatica se vuoto"></label>
-    <small class="full fuel-petrol-note">Se lasci vuoto, l’app stima la benzina dal serbatoio da 50 L e dal livello configurato (predefinito 50%). La lettura del cruscotto, se la conosci, prevale.</small>
+    <small class="full fuel-petrol-note">La benzina è un supporto di emergenza, non sostituisce la priorità GPL. Se lasci vuoto, l’app calcola una stima dal livello configurato: non la userà senza la tua conferma. La lettura del cruscotto prevale.</small>
+    <div class="full petrol-confirm-row"><input id="confirmPetrolEstimate" type="checkbox"><label for="confirmPetrolEstimate">Confermo la stima benzina configurata per questo viaggio</label></div><small id="petrolEstimateHint" class="full fuel-petrol-note" aria-live="polite"></small>
     <label>Margine di sicurezza<select id="im"><option value=".2">Prudente +20%</option><option value=".1">+10%</option><option value=".3">Traffico/carico +30%</option><option value="0">0% · nessun margine aggiuntivo</option></select></label>
     <label class="full">Orario di partenza<input id="idt" type="datetime-local"></label>
     <label class="full">Contachilometri iniziale (opzionale)<input id="io" type="number" step="0.1" inputmode="decimal" placeholder="Es. 24.580,5"></label>
@@ -295,5 +296,5 @@ nav button{font-size:11px}
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js"></script><script src="app.js"></script>
+<script src="firebase-config.js"></script><script src="area-name-normalization.js"></script><script src="app.js"></script>
 </body></html>

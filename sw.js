@@ -1,5 +1,5 @@
-const CACHE_NAME='gpl-v2-20-1';
-const APP_SHELL=['./','index.html','app.js','firebase-config.js','manifest.json','icon-192.png','icon-512.png','icon-512-maskable.png','apple-touch-icon.png'];
+const CACHE_NAME='gpl-v2-20-2';
+const APP_SHELL=['./','index.html','app.js','firebase-config.js','area-name-normalization.js','manifest.json','icon-192.png','icon-512.png','icon-512-maskable.png','apple-touch-icon.png'];
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting())
 ));
@@ -20,9 +20,12 @@ self.addEventListener('fetch',event=>{
       if(response&&response.ok)await cache.put(request,response.clone());
       return response;
     }catch(error){
-      const cached=await cache.match(request)||await cache.match('./');
+      const cached=await cache.match(request);
       if(cached)return cached;
-      throw error;
+      // Solo una navigazione HTML può ripiegare sulla shell: restituire index.html
+      // a uno script/JSON/css causerebbe errori di parsing fuorvianti.
+      if(request.mode==='navigate'){const shell=await cache.match('./');if(shell)return shell;}
+      return Response.error();
     }
   })());
 });

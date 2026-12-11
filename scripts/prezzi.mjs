@@ -2,6 +2,9 @@
 // Conserva soltanto impianti autostradali con GPL. Node 20+, nessuna dipendenza esterna.
 import { writeFile, rename } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { normalizeMimitName } = require('../area-name-normalization.js');
 
 const BASE = process.env.MIMIT_BASE || 'https://www.mimit.gov.it/images/exportCSV/';
 const OUT = process.env.PREZZI_OUT || 'prezzi.json';
@@ -120,9 +123,7 @@ function betterObservation(current, candidate) {
 const DAY_MS = 86_400_000;
 
 function canonicalPlantName(value) {
-  let key = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
-  key = key.replace(/^snicola(?=est|ovest)/, 'sannicola').replace(/^montediquiesa/, 'montequiesa');
-  return key;
+  return normalizeMimitName(value);
 }
 
 function addressKm(address) {
@@ -226,9 +227,20 @@ export function buildMimitPrices(registryText, pricesText, generatedAt = new Dat
   }
 
   const prices = parseMimitDocument(pricesText);
+  let registryOffsetDays = 0;
   if (registry.extraction && prices.extraction && registry.extraction !== prices.extraction) {
-    throw new Error(`Estrazioni MIMIT non allineate: anagrafica ${registry.extraction}, prezzi ${prices.extraction}.`);
+    const registryDay = Date.parse(`${registry.extraction}T00:00:00Z`);
+    const pricesDay = Date.parse(`${prices.extraction}T00:00:00Z`);
+    if (!Number.isFinite(registryDay) || !Number.isFinite(pricesDay)) {
+      throw new Error(`Date di estrazione MIMIT non valide: anagrafica ${registry.extraction}, prezzi ${prices.extraction}.`);
+    }
+    registryOffsetDays = Math.round((registryDay - pricesDay) / DAY_MS);
+    if (Math.abs(registryOffsetDays) > 1) {
+      throw new Error(`Estrazioni MIMIT non allineate: anagrafica ${registry.extraction}, prezzi ${prices.extraction} (scarto ${registryOffsetDays} giorni).`);
+    }
   }
+  // Per i prezzi e lo snapshot fa fede sempre la data del file prezzi; l'anagrafica
+  // può essere al massimo di un giorno diversa ed è conservata come metadato.
   const extraction = prices.extraction || registry.extraction;
   if (!extraction) throw new Error('Data di estrazione MIMIT assente.');
   const snapshotTs = parseSnapshotTimestamp(extraction);
@@ -276,6 +288,8 @@ export function buildMimitPrices(registryText, pricesText, generatedAt = new Dat
     fonte: 'Ministero delle Imprese e del Made in Italy — Osservatorio Prezzi Carburanti',
     licenza: 'Italian Open Data License 2.0',
     estrazione: extraction,
+    anagraficaEstrazione: registry.extraction || null,
+    disallineamentoAnagraficaGiorni: registryOffsetDays,
     snapshotTs,
     snapshotDescription: `Prezzi in vigore alle ore 08:00 del ${extraction} (Europe/Rome)`,
     generatedAt,
@@ -325,7 +339,8 @@ export async function runMimitImport({ output = OUT, generatedAt = new Date().to
   const tempFile = `${output}.tmp`;
   await writeFile(tempFile, JSON.stringify(dataset) + '\n', 'utf8');
   await rename(tempFile, output);
-  console.log(`${output}: ${dataset.impianti.length} impianti autostradali con GPL; snapshot ${dataset.estrazione} alle 08:00 Europe/Rome; generato ${dataset.generatedAt}.`);
+  console.log(`${output}: ${dataset.impianti.length} impianti autostradali con GPL; snapshot prezzi ${dataset.estrazione} alle 08:00 Europe/Rome; generato ${dataset.generatedAt}.`);
+  if(dataset.disallineamentoAnagraficaGiorni)console.warn(`Anagrafica MIMIT ${dataset.anagraficaEstrazione} disallineata di ${dataset.disallineamentoAnagraficaGiorni} giorno/i; la data di riferimento resta quella dei prezzi.`);
   console.log(`Modalità self/servito distinte; ${dataset.statistiche.prezziScartati} prezzi anomali scartati; ${dataset.statistiche.righeCSVAnomaleAnagrafica + dataset.statistiche.righeCSVAnomalePrezzi} righe CSV anomale.`);
   return dataset;
 }

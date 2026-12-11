@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const GPLAreaNormalization = require('../area-name-normalization.js');
 
 const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
 function section(start, end) {
@@ -32,10 +35,60 @@ function context(extra = {}) {
     road: value => String(value || '').toUpperCase().trim(),
     hasNum: value => value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value)),
     p3: value => Number(value).toFixed(3).replace('.', ','),
+    GPLAreaNormalization,
     ...extra
   });
   return ctx;
 }
+
+
+test('la modifica dei soli metadati generatedAt non cambia il prezzo utile al piano', () => {
+  const ctx = context({ MIMIT_SOURCE: 'MIMIT Osservaprezzi', DAY: 86400000 });
+  vm.runInContext(section('function mimitPriceAgeDays(', 'function emptyMimitCounters()'), ctx);
+  vm.runInContext(section('function mimitPlanPriceChanged(', 'async function syncMimit(manual)'), ctx);
+  const before = { gpl: 0.899, priceOwner: 'imported', src: 'MIMIT Osservaprezzi', mimitCommunicatedAt: Date.parse('2026-12-10T10:00:00Z') };
+  const after = { ...before };
+  assert.equal(ctx.mimitPlanPriceChanged(before, after, Date.parse('2026-12-11T12:00:00Z')), false);
+});
+
+test('sync MIMIT ignora generatedAt ai fini del piano e non parte in automatico', () => {
+  const syncBlock = section('async function syncMimit(manual)', '/* ---------- importazione liste');
+  assert.doesNotMatch(syncBlock, /mimitGeneratedAt\s*!==\s*metadata\.generatedAt/);
+  assert.match(syncBlock, /shouldInvalidatePlanAfterMimitSync\(planRelevantChange\)/);
+  assert.doesNotMatch(app, /syncMimitIfDue/);
+  assert.doesNotMatch(app, /addEventListener\('visibilitychange',syncMimit/);
+});
+
+test('l’aggiornamento MIMIT non invalida il piano durante un viaggio attivo', () => {
+  const ctx = context();
+  vm.runInContext(section('function isJourneyInProgress(', 'async function syncMimit(manual)'), ctx);
+  assert.equal(ctx.shouldInvalidatePlanAfterMimitSync(true, { trip: { pos: 120 }, log: [] }), false);
+  assert.equal(ctx.shouldInvalidatePlanAfterMimitSync(true, { trip: { pos: 0 }, log: [{ f: 'GPL' }] }), false);
+  assert.equal(ctx.shouldInvalidatePlanAfterMimitSync(true, { trip: { pos: 0 }, log: [], trips: [] }), true);
+  assert.equal(ctx.shouldInvalidatePlanAfterMimitSync(false, { trip: { pos: 0 }, log: [] }), false);
+  assert.equal(ctx.shouldDeferCloudSync({ trip: { pos: 130 }, log: [] }), true);
+  assert.equal(ctx.shouldDeferCloudSync({ trip: { pos: 0 }, log: [], trips: [] }), false);
+});
+
+test('la sincronizzazione cloud viene rinviata se il viaggio inizia durante una transazione', () => {
+  const cloudBlock = section('function scheduleCloudSync(', 'async function initCloud()');
+  assert.match(cloudBlock, /shouldDeferCloudSync\(\)/);
+  assert.match(cloudBlock, /deferUntilTripEnds/);
+  assert.match(cloudBlock, /Viaggio iniziato durante la sincronizzazione/);
+});
+
+test('la stima benzina automatica richiede conferma esplicita, il dato manuale no', () => {
+  const ctx = context({ optNum: value => String(value ?? '').trim() === '' ? NaN : Number(value) });
+  vm.runInContext(section('function petrolEstimateNeedsConfirmation(', 'function resolvePetrolRange'), ctx);
+  assert.equal(ctx.petrolEstimateNeedsConfirmation('', { bEstimateConfirmed: false }), true);
+  assert.equal(ctx.petrolEstimateNeedsConfirmation('', { bEstimateConfirmed: true }), false);
+  assert.equal(ctx.petrolEstimateNeedsConfirmation('250', { bEstimateConfirmed: false }), false);
+});
+
+test('la normalizzazione MIMIT condivisa gestisce alias e prefissi area', () => {
+  assert.equal(GPLAreaNormalization.normalizeMimitName('Area di servizio S.Nicola Ovest'), 'sannicolaovest');
+  assert.equal(GPLAreaNormalization.normalizeMimitName('Monte di Quiesa Nord'), 'montequiesanord');
+});
 
 test('chiusure con stessa fascia oraria vengono raggruppate in forma compatta', () => {
   const ctx = context();
@@ -310,6 +363,11 @@ test('la classifica economica del report evidenzia i primi due prezzi validi, in
   assert.equal(ranks.has('0.699'), false);
 });
 
+test('il report PRE-VIAGGIO non usa la stima benzina senza conferma', () => {
+  const reportBlock = section('function printPreTripReport()', 'function renderSummary');
+  assert.match(reportBlock, /petrolEstimateNeedsConfirmation/);
+});
+
 test('il report pre-viaggio non introduce data, ora o budget e mantiene il confronto Excel su 50 L', () => {
   const report = section('function printPreTripReport()', 'function cheapestPriceRanks');
   assert.match(report, /Report PRE-VIAGGIO|Piano PRE-VIAGGIO/i);
@@ -486,7 +544,7 @@ test('il tema azzurro chiaro è coerente tra pagina, manifest e versione service
   assert.match(html, /fuel-petrol-label/);
   assert.equal(manifest.background_color, '#eaf5fb');
   assert.equal(manifest.theme_color, '#dff2fc');
-  assert.match(sw, /gpl-v2-20-1/);
+  assert.match(sw, /gpl-v2-20-2/);
 });
 
 test('il pianificatore può usare la benzina come ponte verso una pompa GPL oltre la finestra GPL prudenziale', () => {
