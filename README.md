@@ -1,6 +1,6 @@
-# GPL Autostrada Sandero · v2.20.3
+# GPL Autostrada Sandero · v2.20.4
 
-La versione 2.20.3 corregge l’impaginazione delle schede area e dei relativi pulsanti su smartphone. La versione 2.20.2 consolida la sincronizzazione MIMIT, la protezione del piano durante il viaggio, la conferma esplicita della benzina stimata e i controlli offline. Conserva i collegamenti Prezzi Benzina, il report PRE-VIAGGIO, il doppio carburante, il tema azzurro, il backup e la diagnostica.
+La versione 2.20.4 corregge l’impaginazione della lista «Aree e prezzi lungo il percorso» su smartphone: il prezzo resta nella propria colonna e la descrizione MIMIT viene spostata su una riga dedicata a tutta larghezza. La versione 2.20.3 aveva già corretto le schede delle anomalie e i relativi pulsanti. La versione 2.20.2 consolida la sincronizzazione MIMIT, la protezione del piano durante il viaggio, la conferma esplicita della benzina stimata e i controlli offline. Conserva i collegamenti Prezzi Benzina, il report PRE-VIAGGIO, il doppio carburante, il tema azzurro, il backup e la diagnostica.
 
 - Serbatoio benzina configurabile (predefinito 50 L) e livello iniziale predefinito 50%. Se non viene inserita l'autonomia benzina del cruscotto, l'app propone una stima dai litri e dal consumo configurato/appreso; richiede conferma esplicita prima di usarla nel piano.
 - La benzina resta supporto di continuità: la riserva GPL protetta continua a guidare la scelta delle soste. La stima benzina non è una garanzia di autonomia reale.
@@ -15,15 +15,15 @@ La versione 2.20.3 corregge l’impaginazione delle schede area e dei relativi p
 - La stima benzina (non una lettura reale) richiede conferma prima di essere usata nel piano. Ogni modifica a serbatoio, livello o consumo invalida la conferma.
 - Limite di sicurezza Firestore: ogni documento esportato è controllato prima della scrittura e non supera la soglia prudenziale interna di 850 KB. Il backup JSON completo resta consigliato; lo storico non viene cancellato automaticamente.
 - I test app e i test del parser prezzi sono in job separati: una regressione dell’interfaccia non blocca la pubblicazione del listino.
-- Verifica tecnica del rilascio: **60 test automatici superati**, controlli `node --check` su app, parser, service worker e modulo di normalizzazione; test di regressione per MIMIT, piano, benzina, cloud e fallback offline. La prova finale su telefono reale resta necessaria dopo la pubblicazione.
+- Verifica tecnica del rilascio: **61 test automatici superati**, controlli `node --check` su app, parser, service worker e modulo di normalizzazione; test di regressione per MIMIT, piano, benzina, cloud e fallback offline. La prova finale su telefono reale resta necessaria dopo la pubblicazione.
 
-## v2.20.3 — Correzione layout smartphone
+## v2.20.4 — Correzione lista aree smartphone
 
-- Schede “Aree da verificare” con intestazione a griglia e badge che vanno a capo senza comprimere il nome dell’area.
-- Descrizioni MIMIT, note e chiusure avvolte in modo leggibile, senza sovrapposizioni o overflow orizzontale.
-- Pulsanti e collegamenti Prezzi Benzina disposti su più righe mantenendo larghezza naturale e testo leggibile.
-- Elenco delle aree lungo il percorso reso più robusto con colonne a larghezza minima zero.
-- Nessuna modifica a calcoli, prezzi, dati personali o sincronizzazione Firebase. Cache Service Worker `gpl-v2-20-3`.
+- Separata la colonna del prezzo dalla descrizione MIMIT: il testo lungo di provenienza/aggiornamento ora occupa una riga dedicata a tutta larghezza e non può più comprimere la colonna con il nome dell’area.
+- Nome, ramo autostradale, chilometraggio e pulsante Prezzi Benzina restano nel blocco informativo; il prezzo resta allineato a destra.
+- Aggiunti test di regressione per la struttura HTML e per il layout responsive della lista delle aree.
+- Nessuna modifica a prezzi, calcolo del piano, dati personali o sincronizzazione Firebase. Cache Service Worker `gpl-v2-20-4`.
+- Verifica tecnica: **61 test automatici superati**.
 
 ## v2.20.1 — Collegamenti Prezzi Benzina completi
 - ID diretti verificati per le aree della mappa; pulsante disponibile in tutte le schede area.

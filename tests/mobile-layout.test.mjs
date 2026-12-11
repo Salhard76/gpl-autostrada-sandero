@@ -25,6 +25,15 @@ test('i pulsanti delle aree possono andare a capo mantenendo dimensioni leggibil
 test('la versione mobile aggiorna cache e versione applicazione', () => {
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(app, /APP_VERSION='2\.20\.3'/);
-  assert.match(sw, /gpl-v2-20-3/);
+  assert.match(app, /APP_VERSION='2\.20\.4'/);
+  assert.match(sw, /gpl-v2-20-4/);
+});
+
+
+test('la descrizione MIMIT della lista aree non può allargare la colonna prezzo', () => {
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  assert.match(html, /\.route-list-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\) auto/s);
+  assert.match(html, /\.route-list-row>\.route-price-age\s*\{[^}]*grid-column:1\/-1/s);
+  assert.match(html, /\.route-list-row>\.route-price-age\s*\{[^}]*white-space:normal/s);
+  assert.match(app, /class="pr route-price"[^>]*>\$\{priceOK\(x\.gpl\)[\s\S]*?<\/div><small class="route-price-age/);
 });

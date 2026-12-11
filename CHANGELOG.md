@@ -1,5 +1,12 @@
 # CHANGELOG — GPL Autostrada Sandero
 
+## v2.20.4 — Correzione colonna MIMIT nella lista aree (11 dicembre 2026)
+- Corretta la causa del collasso della colonna nome nell'elenco «Aree e prezzi lungo il percorso»: il testo esteso MIMIT non è più contenuto nella colonna del prezzo.
+- La descrizione di provenienza/aggiornamento è resa su una riga dedicata a tutta larghezza, con ritorno a capo naturale; prezzo e nome restano su colonne separate.
+- Aggiunti test di regressione specifici per struttura HTML e regole CSS responsive della lista aree.
+- Nessuna modifica a logica prezzi, calcolo del piano, dati personali, Firebase, regole Firestore o collegamenti Prezzi Benzina.
+- Verifica tecnica: **61/61 test superati**. Cache Service Worker `gpl-v2-20-4`.
+
 ## v2.20.3 — Correzione layout smartphone (11 dicembre 2026)
 
 - Risolto il restringimento anomalo delle schede “Aree da verificare” su schermi stretti: nome, stato e descrizioni non vengono più compressi in colonne di pochi pixel.

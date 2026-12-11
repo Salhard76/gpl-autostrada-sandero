@@ -287,6 +287,54 @@ nav button{font-size:11px}
   }
   .pr{max-width:38%;font-size:12px}
 }
+
+/* Lista aree: il testo MIMIT non deve determinare la larghezza della colonna prezzo. */
+.route-list-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:start;
+  gap:3px 8px;
+  min-width:0;
+  max-width:100%;
+  width:100%;
+}
+.route-list-row>.route-station-info{
+  grid-column:1;
+  grid-row:1;
+  min-width:0;
+  max-width:100%;
+}
+.route-list-row>.route-price{
+  grid-column:2;
+  grid-row:1;
+  justify-self:end;
+  align-self:start;
+  min-width:0;
+  max-width:100%;
+  white-space:nowrap;
+}
+.route-list-row>.route-price-age{
+  grid-column:1/-1;
+  grid-row:2;
+  display:block;
+  min-width:0;
+  max-width:100%;
+  margin-top:1px;
+  text-align:left;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  line-height:1.35;
+}
+@media(max-width:480px){
+  .route-list-row{grid-template-columns:minmax(0,1fr) auto;gap:3px 7px}
+  .route-list-row>.route-station-info{font-size:14px}
+  .route-list-row>.route-station-info>b{display:block;min-width:0;overflow-wrap:break-word;word-break:normal}
+  .route-list-row>.route-station-info>small{white-space:normal;overflow-wrap:anywhere;word-break:normal}
+  .route-list-row>.route-price{font-size:12px;max-width:100%}
+  .route-list-row>.route-price-age{font-size:10px}
+}
+
 </style>
 </head>
 <body>
