@@ -1,3 +1,20 @@
+# GPL Autostrada Sandero · v2.20.0
+
+La versione 2.20.0 completa la stima del doppio carburante, rende più leggibile lo stato di sicurezza GPL e introduce il tema azzurro chiaro, il backup completo e il controllo diagnostico dei dati.
+
+- Serbatoio benzina configurabile (predefinito 50 L) e livello iniziale predefinito 50%. Se non viene inserita l'autonomia benzina del cruscotto, il piano stima i km teorici dai litri e dal consumo benzina configurato/appreso.
+- La benzina resta supporto di continuità: la riserva GPL protetta continua a guidare la scelta delle soste. La stima benzina non è una garanzia di autonomia reale.
+- Aggiunto un indicatore semaforico che confronta la sosta GPL più vicina con la finestra prudenziale.
+- Tema azzurro chiaro con caratteri leggermente più grandi e colori semantici per GPL, benzina, prezzi e avvisi.
+- Avviso offline più visibile; le funzioni locali e i dati salvati restano consultabili senza rete, mentre aggiornamento MIMIT e sincronizzazione richiedono connessione.
+- Aggiunta esportazione di backup completo JSON e controllo diagnostico non distruttivo.
+- Firebase, regole Firestore e file `prezzi.json` non sono modificati.
+- Verifica tecnica del rilascio: 44 test automatici superati; controlli sintattici JavaScript e integrità HTML/CSS/manifest eseguiti. La prova finale su telefono reale resta da fare dopo la pubblicazione.
+
+## v2.19.2 — Link Prezzi Benzina su tutte le aree
+- Pulsante diretto nella lista di ogni area della tratta quando è disponibile un ID verificato.
+- Nessun ID inventato per le aree senza corrispondenza certa.
+
 ## v2.19.1 — Report mobile e link Prezzi Benzina
 
 - Report PRE-VIAGGIO visualizzato nella pagina corrente dell'app, senza popup del browser; da lì si può stampare o salvare in PDF.
@@ -5,7 +22,7 @@
 - Le aree senza corrispondenza certa non ricevono un link. I codici sono abbinati a direzione, nome, ramo e chilometraggio, evitando schede omonime non pertinenti.
 - Nessuna modifica alle regole di priorità dei prezzi manuali o alla sincronizzazione Firebase.
 
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.19.1)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.20.0)
 
 ## v2.16.0 — Identità grafica e scheda Informazioni
 

@@ -349,3 +349,140 @@ test('la tabella ID Prezzi Benzina è inizializzata prima del caricamento dello 
   assert.notEqual(loadState, -1, 'inizializzazione stato presente');
   assert.ok(ids < loadState, 'la tabella deve essere disponibile prima che load() richiami applyWorkbookMetadata()');
 });
+
+
+test('la lista della tratta mostra il link Prezzi Benzina su ogni area con ID verificato', () => {
+  const start = app.indexOf("$('#list').innerHTML=a.map(x=>");
+  const end = app.indexOf("const flagged=S.st.filter", start);
+  assert.ok(start >= 0 && end > start, 'lista aree della tratta presente');
+  const listTemplate = app.slice(start, end);
+  assert.match(listTemplate, /pbLink=prezziBenzinaUrl\(x\)/);
+  assert.match(listTemplate, /pb-link route-pb-link/);
+  assert.match(listTemplate, /Apri su Prezzi Benzina/);
+  assert.match(listTemplate, /Collegamento Prezzi Benzina non disponibile/);
+});
+
+test('la stima benzina parte da un serbatoio da 50 L al 50% senza confonderla con il GPL', () => {
+  const ctx = context({
+    S: { set: { tankB: 50, levelB: 50, consB: 5.7, bRes: 80 }, trip: { bAuto: true, b: '' } },
+    optNum: value => String(value ?? '').trim() === '' ? NaN : Number(String(value).replace(',', '.'))
+  });
+  vm.runInContext(section('const DEF=', '// ID Prezzi Benzina'), ctx);
+  vm.runInContext(section('function estimatePetrolTank(', '/* ---------- scelta della prima sosta'), ctx);
+  const estimate = ctx.estimatePetrolTank(ctx.S.set);
+  assert.equal(estimate.tank, 50);
+  assert.equal(estimate.levelPct, 50);
+  assert.equal(estimate.litres, 25);
+  assert.ok(Math.abs(estimate.rangeKm - 438.5964912) < 0.001);
+  assert.equal(estimate.reserveKm, 80);
+  const resolved = ctx.resolvePetrolRange('', { bAuto: true, b: '' }, ctx.S.set);
+  const backup = ctx.petrolBackupSummary(resolved);
+  assert.ok(Math.abs(backup.usableKm - 358.5964912) < 0.001);
+});
+
+test('un’autonomia benzina inserita manualmente prevale sulla stima del livello serbatoio', () => {
+  const settings = { tankB: 50, levelB: 50, consB: 5.7, bRes: 80 };
+  const ctx = context({
+    S: { set: settings, trip: { bAuto: true, b: '' } },
+    optNum: value => String(value ?? '').trim() === '' ? NaN : Number(String(value).replace(',', '.'))
+  });
+  vm.runInContext(section('const DEF=', '// ID Prezzi Benzina'), ctx);
+  vm.runInContext(section('function estimatePetrolTank(', '/* ---------- scelta della prima sosta'), ctx);
+  const resolved = ctx.resolvePetrolRange('180', { bAuto: true, b: '' }, settings);
+  assert.equal(resolved.auto, false);
+  assert.equal(resolved.km, 180);
+  assert.ok(Math.abs(resolved.litres - 10.26) < 0.001);
+  assert.equal(resolved.reserveKm, 80);
+});
+
+test('la stima automatica mantiene l’autonomia corrente finché il profilo non cambia', () => {
+  const settings = { tankB: 50, levelB: 50, consB: 5.7, bRes: 80 };
+  const ctx = context({
+    S: { set: settings, trip: { bAuto: true, b: '300', bLevelPct: 50, bTankL: 50, bConsB: 5.7 } },
+    optNum: value => String(value ?? '').trim() === '' ? NaN : Number(String(value).replace(',', '.'))
+  });
+  vm.runInContext(section('const DEF=', '// ID Prezzi Benzina'), ctx);
+  vm.runInContext(section('function estimatePetrolTank(', '/* ---------- scelta della prima sosta'), ctx);
+  const same = ctx.resolvePetrolRange('', ctx.S.trip, settings);
+  assert.equal(same.auto, true);
+  assert.equal(same.km, 300);
+  const changed = ctx.resolvePetrolRange('', ctx.S.trip, { ...settings, levelB: 40 });
+  assert.ok(Math.abs(changed.km - (20 * 100 / 5.7)) < 0.001);
+});
+
+test('le impostazioni fuori scala vengono riportate ai valori sicuri senza alterare quelle valide', () => {
+  const ctx = context();
+  vm.runInContext(section('const DEF=', '// ID Prezzi Benzina'), ctx);
+  const safe = ctx.normalizeSettings({ cap: 47, cons: 100, res: -1, tankB: 120, levelB: 42, bRes: 80 });
+  assert.equal(safe.cap, 47);
+  assert.equal(safe.cons, 7.2);
+  assert.equal(safe.res, 80);
+  assert.equal(safe.tankB, 50);
+  assert.equal(safe.levelB, 42);
+  assert.equal(safe.bRes, 80);
+});
+
+test('la schermata Piano distingue la riserva GPL dal supporto benzina e segnala lo stato di sicurezza', () => {
+  assert.match(app, /FINESTRA DI MARCIA PRIMA DELLA RISERVA GPL/);
+  assert.match(app, /STATO GPL/);
+  assert.match(app, /BENZINA DI SUPPORTO/);
+  assert.match(app, /riserva benzina protetta/);
+  assert.match(app, /La benzina è disponibile come supporto di emergenza/);
+});
+
+test('l’app espone backup completo, controllo integrità e modalità offline', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(app, /function exportFullBackup\(\)/);
+  assert.match(app, /function runDataIntegrityCheck\(\)/);
+  assert.match(html, /Esporta backup completo/);
+  assert.match(html, /Controlla integrità dei dati/);
+  assert.match(app, /OFFLINE · Prezzi e aree già salvati restano consultabili/);
+});
+
+test('il tema azzurro chiaro è coerente tra pagina, manifest e versione service worker', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url), 'utf8'));
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  assert.match(html, /--bg:#eaf5fb/);
+  assert.match(html, /body\{font-size:16px/);
+  assert.match(html, /fuel-gpl-label/);
+  assert.match(html, /fuel-petrol-label/);
+  assert.equal(manifest.background_color, '#eaf5fb');
+  assert.equal(manifest.theme_color, '#dff2fc');
+  assert.match(sw, /gpl-v2-20-0/);
+});
+
+test('il pianificatore può usare la benzina come ponte verso una pompa GPL oltre la finestra GPL prudenziale', () => {
+  const ctx = context({
+    S: {
+      set: { cons: 7.2, res: 80, cap: 49, pB: 1.9, consB: 5.7, bRes: 80, pen: 3, v: 100, pD: 0 },
+      st: [{ id: 700, dir: 'GN', d: 300, gpl: 0.8, unavailable: false }]
+    },
+    routeTotal: () => 702.6,
+    priceEligibleForPlanning: () => true,
+    stationEtaWindow: () => false,
+    depT: () => 0,
+    avg: items => items.length ? items.reduce((sum, item) => sum + Number(item.gpl || 0), 0) / items.length : 0
+  });
+  vm.runInContext('const STEP=.5;', ctx);
+  vm.runInContext(section('function plan(o){', 'function median(values)'), ctx);
+  const plan = ctx.plan({ dir: 'GN', pos: 0, g: 100, b: 500, m: 0.2, dep: 0 });
+  assert.equal(plan.impossible, undefined);
+  assert.equal(plan.stops[0].s.id, 700);
+  assert.ok(plan.br > 0, 'il piano deve quantificare il supporto benzina necessario');
+  assert.ok(plan.stops[0].arr >= 80, 'l’autonomia prevista all’arrivo deve includere la riserva GPL protetta');
+  assert.ok(plan.stops[0].s.d > 100, 'la prima area può essere oltre l’autonomia GPL prudenziale solo con supporto benzina');
+  assert.match(app, /PIANO ALTERNATIVO · SUPPORTO BENZINA/);
+});
+
+test('la proiezione del viaggio usa la benzina prima di consumare la riserva GPL protetta', () => {
+  const ctx = context();
+  vm.runInContext(section('function projectAfterRefuel(', '/* ---------- ottimizzatore'), ctx);
+  const projected = ctx.projectAfterRefuel(
+    { pos: 0, g: 390, b: 439 },
+    { fuel: 'GPL', L: 0, inTrip: true, station: { d: 300 }, cons: 7.2, consB: 5.7, c: 1, m: 0.2, reserveG: 80 }
+  );
+  assert.equal(projected.g, 80);
+  assert.equal(projected.b, 389);
+  assert.equal(projected.travel, 300);
+});

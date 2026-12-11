@@ -4,8 +4,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#eef1ee",
-  "theme_color": "#075c3c",
+  "background_color": "#eaf5fb",
+  "theme_color": "#dff2fc",
   "lang": "it",
   "description": "Pianificatore GPL per Dacia Sandero con icona personalizzata, confronto soste e sincronizzazione privata.",
   "icons": [

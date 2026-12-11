@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#075c3c">
+<meta name="theme-color" content="#dff2fc">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -40,9 +40,9 @@ details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}details
 .sum-badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .sum-badge{display:inline-block;font-size:9px;line-height:1.25;padding:2px 5px;border-radius:5px;background:var(--soft);color:var(--muted);font-weight:750;white-space:nowrap}
 .sum-badge.best{background:var(--green);color:white}
-.sum-badge.ref{background:#e5f3ea;color:#08613b}
+.sum-badge.ref{background:#e4f2eb;color:#08613b}
 .sum-badge.warn{background:#fff0d9;color:#875000}
-.sum-badge.pb{background:#e8efff;color:#294c91}
+.sum-badge.pb{background:#e5f2fb;color:#245a82}
 .sum-area-longgap{border-left:3px solid var(--warn);padding-left:8px;margin-left:-8px}
 .sum-gap-warning,.sum-gap-ok{margin-top:7px;padding:8px 9px;border-radius:8px;background:var(--soft);font-size:11px;line-height:1.4}
 .sum-gap-warning{border-left:3px solid var(--warn)}
@@ -87,7 +87,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .info-btn:active{background:rgba(255,255,255,.22);transform:scale(.97)}
 .info-dialog{width:min(94vw,540px);max-width:none;max-height:min(86dvh,760px);margin:auto;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);box-shadow:0 22px 70px rgba(0,0,0,.28);overflow:hidden}
 .info-dialog::backdrop{background:rgba(5,18,12,.55);backdrop-filter:blur(3px)}
-.info-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;background:linear-gradient(135deg,#06472f,#087347);color:#fff}
+.info-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;background:linear-gradient(135deg,#145d83,#287fa8);color:#fff}
 .info-title-group{display:flex;align-items:center;gap:10px;min-width:0}
 .info-logo{width:43px;height:43px;border-radius:11px;object-fit:cover;border:1px solid rgba(255,255,255,.32)}
 .info-dialog-head small{color:#d8eee2;font-size:9px;letter-spacing:.8px;font-weight:750}
@@ -109,7 +109,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 .price-edit-dialog{width:min(92vw,420px);max-width:none;margin:auto;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.28)}
 .price-edit-dialog::backdrop{background:rgba(5,18,12,.55);backdrop-filter:blur(3px)}
-.price-edit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#06472f,#087347);color:#fff}
+.price-edit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#145d83,#287fa8);color:#fff}
 .price-edit-head small{color:#d8eee2;font-size:9px;letter-spacing:.8px;font-weight:800}.price-edit-head h2{margin:2px 0 0;font-size:17px;color:#fff}
 .price-edit-body{padding:14px;display:grid;gap:9px}.price-edit-body>b{font-size:15px}.price-edit-meta{margin-top:-6px}.price-edit-body label{font-size:12px;font-weight:700;color:var(--text)}.price-edit-body input{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums;min-height:50px}
 .price-edit-cancel-bottom{width:100%;background:var(--soft)}
@@ -119,6 +119,35 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 
 .pb-link{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 10px;border:1px solid var(--green);border-radius:8px;background:var(--soft);color:var(--green);font-size:11px;font-weight:750;text-decoration:none}
 .pb-link:active{transform:scale(.98)}
+.route-pb-link{display:inline-flex;margin-top:5px;min-height:32px;padding:5px 8px;font-size:10px}.route-station-info{min-width:0;flex:1}.route-station-info small{overflow-wrap:anywhere}
+
+/* v2.20.0 · tema azzurro chiaro e contrasto semantico */
+:root{color-scheme:light;--bg:#eaf5fb;--card:#ffffff;--text:#203342;--muted:#526a7a;--line:#cfe1ec;--green:#08785d;--green2:#176b91;--warn:#9a5a08;--error:#b42336;--soft:#f2f9fd;--shadow:0 3px 12px rgba(31,83,112,.07);--blue:#226b9b;--petrol:#9a6416;--price:#087b86;--violet:#6554a1}
+body{font-size:16px;line-height:1.48;background:var(--bg)}
+header{background:linear-gradient(115deg,#145d83,#287fa8)}
+.card{border-radius:14px}
+h3{font-size:16px}
+label{font-size:13px;font-weight:600}
+small{font-size:12px;line-height:1.45}
+button{font-size:15px}
+nav button{font-size:11px}
+.fuel-gpl-label{color:#08785d}.fuel-petrol-label{color:var(--petrol)}.route-label{color:var(--blue)}.price-label{color:var(--price)}.source-label{color:var(--violet)}
+.fuel-petrol-note{color:#8a5a18;margin-top:5px}
+.fuel-safety{padding:10px 12px;border-radius:10px;margin:8px 0;border-left:4px solid var(--blue);background:#e8f3fa}
+.fuel-safety b{display:block;color:#245b7e;font-size:14px}
+.fuel-safety small{color:#405c70;margin-top:3px}
+.fuel-safety-good{background:#e7f6ef;border-color:#19835d}.fuel-safety-good b{color:#126b4c}
+.fuel-safety-caution{background:#fff6e6;border-color:#c58a27}.fuel-safety-caution b{color:#895b0c}
+.fuel-safety-warn{background:#fff0e3;border-color:#c56d21}.fuel-safety-warn b{color:#944b0e}
+.fuel-safety-critical{background:#fff0f0;border-color:#c43c45}.fuel-safety-critical b{color:#a12734}
+.fuel-support{padding:10px 12px;border:1px solid #d5e5ee;border-radius:10px;background:#f6fbfe;margin:8px 0}
+.fuel-support>b{display:block;color:#966118;font-size:12px;letter-spacing:.04em}
+.fuel-support strong{display:block;color:#285d7c;font-size:16px;margin:3px 0}
+.fuel-support small{color:#536b7d}
+.offline-notice{margin:8px 0;padding:10px 12px;border-radius:10px;background:#fff2dc;border:1px solid #edcd91;color:#7a4d0b;font-size:13px;font-weight:650}
+.integrity-grid{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:8px 0;font-size:13px}
+.integrity-grid b{font-variant-numeric:tabular-nums;color:var(--blue)}
+@media(max-width:430px){body{font-size:15px;line-height:1.42}.card{padding:10px}.drive-name{font-size:19px}.drive-stats b{font-size:16px}nav button{font-size:11px}}
 </style>
 </head>
 <body>
@@ -128,7 +157,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
    <img class="brand-icon" src="icon-192.png" alt="">
    <div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div>
   </div>
-  <div class="head-actions"><small class="app-version" id="appVersion">v2.19.1</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
+  <div class="head-actions"><small class="app-version" id="appVersion">v2.20.0</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
  </div>
 </header>
 <dialog id="infoDialog" class="info-dialog" aria-labelledby="infoTitle">
@@ -150,15 +179,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
  </div>
 </dialog>
 <main>
+ <div id="offlineNotice" class="offline-notice" role="status" aria-live="polite" hidden></div>
 <section id="t-piano" class="tab">
  <div class="card">
   <div class="seg" id="dirs"><button data-d="GN">Genova → Napoli</button><button data-d="NG">Napoli → Genova</button></div>
-  <label>Autonomia GPL sul cruscotto (km)<input id="ig" type="number" inputmode="numeric" placeholder="Es. 390"></label>
-  <label style="margin-top:8px">Dove ti trovi<select id="ip"></select></label>
+  <label class="fuel-gpl-label">Autonomia GPL sul cruscotto (km)<input id="ig" type="number" inputmode="numeric" placeholder="Es. 390"></label>
+  <label class="route-label" style="margin-top:8px">Dove ti trovi<select id="ip"></select></label>
   <div class="g" style="margin-top:8px"><button class="pri" id="go">Trova la sosta GPL più conveniente</button><button id="printPreTrip" type="button">Report PRE-VIAGGIO</button></div>
   <details><summary>Altri parametri <span class="summary-note">benzina · margine · partenza</span></summary>
    <div class="g" style="margin-top:8px">
-    <label>Autonomia benzina (km)<input id="ib" type="number" inputmode="numeric" placeholder="Opzionale"></label>
+    <label class="fuel-petrol-label">Autonomia benzina (km) · facoltativa<input id="ib" type="number" inputmode="numeric" min="0" placeholder="Stima automatica se vuoto"></label>
+    <small class="full fuel-petrol-note">Se lasci vuoto, l’app stima la benzina dal serbatoio da 50 L e dal livello configurato (predefinito 50%). La lettura del cruscotto, se la conosci, prevale.</small>
     <label>Margine di sicurezza<select id="im"><option value=".2">Prudente +20%</option><option value=".1">+10%</option><option value=".3">Traffico/carico +30%</option><option value="0">0% · nessun margine aggiuntivo</option></select></label>
     <label class="full">Orario di partenza<input id="idt" type="datetime-local"></label>
     <label class="full">Contachilometri iniziale (opzionale)<input id="io" type="number" step="0.1" inputmode="decimal" placeholder="Es. 24.580,5"></label>
@@ -187,8 +218,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   <div class="g" style="margin-top:8px">
    <label>Nome area<input id="an" placeholder="Es. Area di servizio…"></label><label>Autostrada<input id="ar" placeholder="A1, A11, A12…"></label>
    <label>Direzione<select id="ad"><option value="GN">Genova → Napoli</option><option value="NG">Napoli → Genova</option></select></label><label>Km autostradale<input id="ak" type="number" step="0.1" inputmode="decimal" placeholder="Es. 535,6"></label>
-   <label class="full">Km da partenza (se noto)<input id="ap" type="number" step="0.1" inputmode="decimal" placeholder="Progressiva viaggio"></label><label class="full">Prezzo GPL €/L<input id="ag" type="number" step="0.001" inputmode="decimal" placeholder="Es. 0,899"></label>
-   <label class="full">Fonte del prezzo<select id="asrc"><option value="Prezzi Benzina">Prezzi Benzina</option><option value="Autostrade.it">Autostrade.it</option><option value="manuale">Inserimento manuale</option></select></label>
+   <label class="full">Km da partenza (se noto)<input id="ap" type="number" step="0.1" inputmode="decimal" placeholder="Progressiva viaggio"></label><label class="full price-label">Prezzo GPL €/L<input id="ag" type="number" step="0.001" inputmode="decimal" placeholder="Es. 0,899"></label>
+   <label class="full source-label">Fonte del prezzo<select id="asrc"><option value="Prezzi Benzina">Prezzi Benzina</option><option value="Autostrade.it">Autostrade.it</option><option value="manuale">Inserimento manuale</option></select></label>
   </div><button class="pri" id="addarea">Salva area e prezzo</button><div id="addr"></div>
  </details>
  <details class="card"><summary>Aree da verificare <span class="summary-note">prezzo · conferma · chiusure</span></summary><div id="ign"></div></details>
@@ -242,6 +273,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   <div class="car-profile"><small>1.199 cm³ · 120 CV GPL · serbatoio STAKO T65006212: 62 L lordi / 49 L caricabili</small></div>
   <details><summary>Parametri auto</summary><div class="g" id="sets" style="margin-top:8px"></div></details>
   <details><summary>Apprendimento dai miei viaggi</summary><div class="hint" id="learningSummary"></div><div class="hint" id="learnInsights"></div><button id="applyLearned" type="button" class="pri">Applica consumi appresi</button></details>
+ </div>
+ <div class="card">
+  <details><summary>Backup e controllo integrità</summary>
+   <p class="sum-intro">Il backup contiene impostazioni, aree, prezzi personali, collegamenti, rifornimenti e dati di apprendimento. Conservalo in un luogo privato.</p>
+   <button id="backupExport" type="button" class="pri">Esporta backup completo</button><div id="backupStatus" aria-live="polite"></div>
+   <button id="dataCheck" type="button">Controlla integrità dei dati</button><div id="dataCheckResult" aria-live="polite"></div>
+  </details>
  </div>
 </section>
 <section id="t-riepilogo" class="tab" hidden>

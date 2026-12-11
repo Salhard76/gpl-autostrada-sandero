@@ -1,4 +1,18 @@
-# CHANGELOG
+# CHANGELOG — GPL Autostrada Sandero
+
+## v2.20.0 — Doppio carburante, sicurezza e leggibilità
+- Aggiunta stima automatica della benzina quando il campo autonomia benzina viene lasciato vuoto: capacità iniziale configurata a 50 L e livello predefinito al 50% (circa 25 L), con autonomia derivata dal consumo benzina configurato/appreso. Un valore inserito dal cruscotto continua ad avere precedenza.
+- Conservato il tracciamento del valore stimato durante il piano; dopo un rifornimento effettivo il valore viene aggiornato dal modello e non viene riportato automaticamente alla metà del serbatoio.
+- La benzina è mostrata come supporto di continuità; la riserva GPL protetta di 80 km e la finestra prudenziale continuano a guidare la raccomandazione della prima sosta. Il piano indica se prevede consumo benzina e quanto supporto stima.
+- Aggiunto un indicatore semaforico basato sulla distanza della più vicina area GPL valida rispetto alla finestra prudenziale.
+- Tema azzurro chiaro, palette semantica per GPL/benzina/prezzi/avvisi e caratteri leggermente più grandi, mantenendo un'interfaccia mobile compatta.
+- Avviso offline in primo piano e stato rete aggiornato agli eventi online/offline.
+- Aggiunti esportazione backup completo in JSON e controllo diagnostico non distruttivo di duplicati, prezzi anomali, progressive fuori tratta e prezzi datati.
+- Aggiunti test di regressione per stima benzina, override manuale, persistenza dell'autonomia calcolata e nuova interfaccia.
+- Aggiornata cache Service Worker a `gpl-v2-20-0`.
+- Nessuna modifica a Firebase, regole Firestore o `prezzi.json`.
+- Verifica del rilascio: 44/44 test automatici superati; `node --check` su app, parser e service worker; HTML senza ID duplicati né riferimenti locali mancanti; CSS e manifest validati. La prova su Samsung reale resta da eseguire dopo il deploy.
+
 
 ## 2.19.1
 - Corretto l'ordine di inizializzazione della tabella degli ID Prezzi Benzina: ora è disponibile prima del caricamento dei dati salvati, evitando l'interruzione dello script all'avvio.
