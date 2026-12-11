@@ -1,5 +1,14 @@
 # CHANGELOG — GPL Autostrada Sandero
 
+## v2.20.3 — Correzione layout smartphone (11 dicembre 2026)
+
+- Risolto il restringimento anomalo delle schede “Aree da verificare” su schermi stretti: nome, stato e descrizioni non vengono più compressi in colonne di pochi pixel.
+- Badge di stato e metadati MIMIT possono andare a capo in modo ordinato e non si sovrappongono al nome dell’area.
+- Pulsanti di modifica, conferma e Prezzi Benzina mantengono larghezza leggibile; sui display più stretti si dispongono in colonna.
+- Reso responsive anche l’elenco “Aree e prezzi lungo il percorso”.
+- Nessuna modifica alla logica di piano, ai prezzi, alla mappatura Prezzi Benzina o a Firebase. Cache Service Worker aggiornata a `gpl-v2-20-3`.
+- Aggiunti test di regressione per intestazioni, testi e pulsanti responsive; verifica finale: **60/60 test superati**.
+
 ## v2.20.2 — Affidabilità sincronizzazione e controllo autonomia (11 dicembre 2026)
 - La sincronizzazione MIMIT distingue prezzi effettivamente cambiati da metadati: una variazione del solo `generatedAt` non invalida il piano e non genera salvataggi/sincronizzazioni superflui.
 - Se il viaggio è in corso (posizione oltre zero, rifornimenti/log presenti o preventivo iniziale attivo), l'import manuale conserva il piano corrente e salva i dati localmente; il nuovo listino sarà disponibile ai successivi ricalcoli. Anche la sincronizzazione cloud viene differita durante il viaggio e riprende alla chiusura, per non sovrascrivere il piano in uso.

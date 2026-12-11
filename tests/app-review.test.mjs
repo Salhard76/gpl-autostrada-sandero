@@ -544,7 +544,7 @@ test('il tema azzurro chiaro è coerente tra pagina, manifest e versione service
   assert.match(html, /fuel-petrol-label/);
   assert.equal(manifest.background_color, '#eaf5fb');
   assert.equal(manifest.theme_color, '#dff2fc');
-  assert.match(sw, /gpl-v2-20-2/);
+  assert.match(sw, /gpl-v2-20-3/);
 });
 
 test('il pianificatore può usare la benzina come ponte verso una pompa GPL oltre la finestra GPL prudenziale', () => {
