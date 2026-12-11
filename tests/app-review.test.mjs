@@ -322,3 +322,22 @@ test('la riserva predefinita e la migrazione della precedente soglia sono fissat
   assert.match(app, /const DEF=\{[^}]*res:80/);
   assert.match(app, /if\(oldSet\.res===40\)settings\.res=80/);
 });
+
+
+test('le anomalie offrono link Prezzi Benzina solo per aree con ID verificato', () => {
+  assert.match(app, /function prezziBenzinaUrl\(station\)/);
+  assert.match(app, /GN\|rivierasud':'9331'/);
+  assert.match(app, /GN\|serravallesud':'6332'/);
+  assert.match(app, /NG\|sannicolaest':'11028'/);
+  assert.match(app, /Apri su Prezzi Benzina/);
+  assert.match(app, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(app, /function workbookAreaKey\(x\)/);
+});
+
+test('il report pre-viaggio si apre nella pagina corrente e non usa popup', () => {
+  const report = section('function printPreTripReport(){', 'function cheapestPriceRanks(rows){');
+  assert.doesNotMatch(report, /window\.open/);
+  assert.match(report, /id="pretripOverlay"/);
+  assert.match(report, /window\.print\(\)/);
+  assert.match(report, /pretripClose/);
+});

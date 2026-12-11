@@ -1,4 +1,11 @@
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.18.0)
+## v2.19.0 — Report mobile e link Prezzi Benzina
+
+- Report PRE-VIAGGIO visualizzato nella pagina corrente dell'app, senza popup del browser; da lì si può stampare o salvare in PDF.
+- Link diretti a Prezzi Benzina nelle segnalazioni delle aree per cui è stato verificato l'ID del distributore. Le 29 aree preimpostate hanno un collegamento associato.
+- Le aree senza corrispondenza certa non ricevono un link. I codici sono abbinati a direzione, nome, ramo e chilometraggio, evitando schede omonime non pertinenti.
+- Nessuna modifica alle regole di priorità dei prezzi manuali o alla sincronizzazione Firebase.
+
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.19.0)
 
 ## v2.16.0 — Identità grafica e scheda Informazioni
 

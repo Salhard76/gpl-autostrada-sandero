@@ -1,3 +1,11 @@
+## v2.19.0 — Report mobile e collegamenti Prezzi Benzina (11 dicembre 2026)
+- Il report PRE-VIAGGIO non apre più una finestra popup: viene visualizzato in una schermata interna all'app, con comandi **Stampa / Salva PDF** e **Chiudi report**, pensata anche per browser Android/PWA.
+- Conservata l'impaginazione A4 orizzontale, le tabelle e i consigli del report precedente.
+- Aggiunti i collegamenti diretti alle schede Prezzi Benzina nelle segnalazioni di verifica, quando l'ID del distributore è stato verificato.
+- Inseriti 29 abbinamenti ID per aree delle due tratte; tutte le 29 aree preimpostate delle due tratte hanno ora un ID associato.
+- Gli ID sono salvati come metadato dell'area; prezzi manuali, protezioni, Firebase e `prezzi.json` non vengono modificati.
+- Cache Service Worker aggiornata a `gpl-v2-19-0`.
+
 ## v2.18.0 — Report PRE-VIAGGIO e riserva GPL (10 dicembre 2026)
 - Aggiunto **Report PRE-VIAGGIO** nella scheda Piano, stampabile o salvabile in PDF, con impaginazione A4 orizzontale e struttura semplice sul modello del foglio Excel.
 - Incluse entrambe le tratte con km autostradali, progressive, distanze tra aree, prezzi GPL, BEST/RIF./PB, confronto su 50 L e arrivo.
