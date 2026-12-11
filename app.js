@@ -1,6 +1,6 @@
 
 'use strict';
-const APP_VERSION='2.19.0';
+const APP_VERSION='2.19.1';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
 const ROUTE_TOTAL={GN:702.6,NG:710.7};
 const routeTotal=dir=>ROUTE_TOTAL[dir]??ROUTE_TOTAL.GN;
@@ -42,6 +42,20 @@ const DEF={cap:49,cons:7.2,consB:5.7,pB:1.9,c:1,res:80,bRes:80,pen:3,v:100,pD:0}
 const EMPTY_LEARN=()=>({samples:{GPL:[],Benzina:[]},fullAnchors:{GPL:null,Benzina:null},fuelSinceFull:{GPL:0,Benzina:0},dashboardSamples:[],manualOverride:{cons:false,consB:false,c:false},comparisons:[],distanceChecks:[]});
 const LAB={cap:'GPL caricabile operativo (L)',cons:'Consumo GPL di riferimento (L/100 km)',consB:'Consumo benzina di riferimento (L/100 km)',pB:'Prezzo benzina di riferimento (€/L)',c:'Correzione autonomia cruscotto',res:'Riserva GPL (km)',bRes:'Riserva benzina (km)',pen:'Penalità di sosta nel confronto (€)',v:'Velocità media stimata (km/h)',pD:'GPL a destinazione (€/L, 0 = media)'};
 const LIMITS={cap:[10,60],cons:[4,18],consB:[3,15],pB:[.5,5],c:[.5,1.8],res:[0,150],bRes:[0,300],pen:[0,30],v:[30,130],pD:[0,3]};
+// ID Prezzi Benzina verificati tramite schede pubbliche: chiave direzione|nome area normalizzato.
+// Gli abbinamenti sono inseriti solo quando autostrada, km e direzione coincidono.
+const PREZZI_BENZINA_IDS={
+ 'GN|rivierasud':'9331','GN|magraovest':'9321','GN|serravallesud':'6332','GN|badiaalpinoovest':'9132',
+ 'GN|montepulcianoovest':'9134','GN|tevereovest':'9152','GN|gioveovest':'9154',
+ 'GN|flaminiaovest':'9156','GN|mascheroneovest':'14368','GN|prenestinaovest':'10062',
+ 'GN|lamacchiaovest':'14369','GN|casilinaovest':'10898','GN|teanovest':'10990',
+ 'NG|sannicolaest':'11028','NG|teanoest':'10989','NG|casilinaest':'14371',
+ 'NG|lamacchiaest':'6355','NG|prenestinaest':'10061','NG|mascheroneest':'11356',
+ 'NG|flaminiaest':'9157','NG|tevereest':'9153','NG|fabroest':'9137',
+ 'NG|montepulcianoest':'9135','NG|lucignanoest':'7889','NG|badiaalpinoest':'9133',
+ 'NG|bisenzioest':'8605','NG|montequiesanord':'9266','NG|magraest':'9320',
+ 'NG|brugnatoest':'5763'
+};
 let S=load();
 let IMPORT_DIR='GN';
 function cleanImportedAreaData(area){
@@ -109,7 +123,7 @@ function load(){
    // v2.1.1: aggiornamento del dato predefinito del serbatoio STAKO T65006212.
    // Migra il vecchio default 39,7 L (non un valore personalizzato) a 49 L caricabili.
    if(oldSet.cap===39.7 || oldSet.cap===49.6)settings.cap=49;
-   // v2.19.0: la soglia reale osservata sul cruscotto GPL è circa 80 km;
+   // v2.19.1: la soglia reale osservata sul cruscotto GPL è circa 80 km;
    // migra il precedente valore predefinito di 40 km alla nuova riserva protetta.
    if(oldSet.res===40)settings.res=80;
    const trip={dir:'GN',pos:0,g:'',b:'',m:.2,...j.trip};
@@ -260,20 +274,6 @@ function workbookAreaKey(x){
 function isPrezziBenzinaArea(x){
  return x?.sourceTag==='PB'||/\(\s*PB\s*\)/i.test(String(x?.name||''))||/prezzi\s*benzina/i.test(`${x?.src||''} ${x?.importSource||''}`);
 }
-// ID Prezzi Benzina verificati tramite schede pubbliche: chiave direzione|nome area normalizzato.
-// Gli abbinamenti sono inseriti solo quando autostrada, km e direzione coincidono.
-const PREZZI_BENZINA_IDS={
- 'GN|rivierasud':'9331','GN|magraovest':'9321','GN|serravallesud':'6332','GN|badiaalpinoovest':'9132',
- 'GN|montepulcianoovest':'9134','GN|tevereovest':'9152','GN|gioveovest':'9154',
- 'GN|flaminiaovest':'9156','GN|mascheroneovest':'14368','GN|prenestinaovest':'10062',
- 'GN|lamacchiaovest':'14369','GN|casilinaovest':'10898','GN|teanovest':'10990',
- 'NG|sannicolaest':'11028','NG|teanoest':'10989','NG|casilinaest':'14371',
- 'NG|lamacchiaest':'6355','NG|prenestinaest':'10061','NG|mascheroneest':'11356',
- 'NG|flaminiaest':'9157','NG|tevereest':'9153','NG|fabroest':'9137',
- 'NG|montepulcianoest':'9135','NG|lucignanoest':'7889','NG|badiaalpinoest':'9133',
- 'NG|bisenzioest':'8605','NG|montequiesanord':'9266','NG|magraest':'9320',
- 'NG|brugnatoest':'5763'
-};
 function prezziBenzinaUrl(station){
  if(!station||typeof station!=='object')return '';
  const id=String(station.pbId||PREZZI_BENZINA_IDS[workbookAreaKey(station)]||'').trim();

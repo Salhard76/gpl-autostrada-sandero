@@ -341,3 +341,11 @@ test('il report pre-viaggio si apre nella pagina corrente e non usa popup', () =
   assert.match(report, /window\.print\(\)/);
   assert.match(report, /pretripClose/);
 });
+
+test('la tabella ID Prezzi Benzina è inizializzata prima del caricamento dello stato locale', () => {
+  const ids = app.indexOf('const PREZZI_BENZINA_IDS=');
+  const loadState = app.indexOf('let S=load();');
+  assert.notEqual(ids, -1, 'tabella ID Prezzi Benzina presente');
+  assert.notEqual(loadState, -1, 'inizializzazione stato presente');
+  assert.ok(ids < loadState, 'la tabella deve essere disponibile prima che load() richiami applyWorkbookMetadata()');
+});

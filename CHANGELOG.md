@@ -1,8 +1,14 @@
-## v2.19.0 — Report mobile e collegamenti Prezzi Benzina (11 dicembre 2026)
+# CHANGELOG
+
+## 2.19.1
+- Corretto l'ordine di inizializzazione della tabella degli ID Prezzi Benzina: ora è disponibile prima del caricamento dei dati salvati, evitando l'interruzione dello script all'avvio.
+- Nessuna modifica ai dati utente, a Firebase o al flusso di sincronizzazione.
+- Aggiornata la cache del service worker per forzare il caricamento della versione corretta.
+
 - Il report PRE-VIAGGIO non apre più una finestra popup: viene visualizzato in una schermata interna all'app, con comandi **Stampa / Salva PDF** e **Chiudi report**, pensata anche per browser Android/PWA.
 - Conservata l'impaginazione A4 orizzontale, le tabelle e i consigli del report precedente.
 - Aggiunti i collegamenti diretti alle schede Prezzi Benzina nelle segnalazioni di verifica, quando l'ID del distributore è stato verificato.
-- Inseriti 29 abbinamenti ID per aree delle due tratte; tutte le 29 aree preimpostate delle due tratte hanno ora un ID associato.
+- Inseriti 28 abbinamenti ID per aree delle due tratte; le corrispondenze non certe (ad esempio Serravalle Sud) restano senza link, per evitare di aprire distributori sbagliati.
 - Gli ID sono salvati come metadato dell'area; prezzi manuali, protezioni, Firebase e `prezzi.json` non vengono modificati.
 - Cache Service Worker aggiornata a `gpl-v2-19-0`.
 
