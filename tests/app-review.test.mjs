@@ -324,14 +324,49 @@ test('la riserva predefinita e la migrazione della precedente soglia sono fissat
 });
 
 
-test('le anomalie offrono link Prezzi Benzina solo per aree con ID verificato', () => {
+test('Prezzi Benzina: ID verificati per Arno Ovest e San Nicola Ovest e fallback senza ID', () => {
   assert.match(app, /function prezziBenzinaUrl\(station\)/);
+  assert.match(app, /function prezziBenzinaMatch\(station\)/);
+  assert.match(app, /function prezziBenzinaLinkHtml\(station/);
   assert.match(app, /GN\|rivierasud':'9331'/);
   assert.match(app, /GN\|serravallesud':'6332'/);
   assert.match(app, /NG\|sannicolaest':'11028'/);
+  assert.match(app, /GN\|arnoovest':'8600'/);
+  assert.match(app, /GN\|sannicolaovest':'11027'/);
+  assert.match(app, /GN\|teanoovest':'10990'/);
+  assert.match(app, /Cerca su Prezzi Benzina/);
   assert.match(app, /Apri su Prezzi Benzina/);
   assert.match(app, /target="_blank" rel="noopener noreferrer"/);
   assert.match(app, /function workbookAreaKey\(x\)/);
+
+  const ctx = context();
+  const mapStart = app.indexOf('const PREZZI_BENZINA_IDS=');
+  const mapEnd = app.indexOf('\nlet S=load();', mapStart);
+  assert.ok(mapStart >= 0 && mapEnd > mapStart, 'mappa PB presente');
+  vm.runInContext(app.slice(mapStart, mapEnd), ctx);
+  vm.runInContext(section('function workbookAreaKey(x)', 'function applyWorkbookMetadata(station,source=null)'), ctx);
+  assert.equal(ctx.prezziBenzinaUrl({ name: 'Arno Ovest', dir: 'GN' }), 'https://www.prezzibenzina.it/distributori/8600');
+  assert.equal(ctx.prezziBenzinaUrl({ name: 'San Nicola Ovest', dir: 'GN' }), 'https://www.prezzibenzina.it/distributori/11027');
+  assert.equal(ctx.prezziBenzinaUrl({ name: 'Area non mappata', dir: 'GN' }), 'https://www.prezzibenzina.it/');
+  assert.match(ctx.prezziBenzinaLinkHtml({ name: 'Area non mappata', dir: 'GN' }), /Cerca su Prezzi Benzina/);
+});
+
+test('tutte le aree preimpostate delle due tratte hanno un ID Prezzi Benzina diretto', () => {
+  const ctx = context();
+  const seedStart = app.indexOf('const SEED=');
+  const seedEnd = app.indexOf('\nconst ROUTE_PROGRESS_MIGRATION=', seedStart);
+  const mapStart = app.indexOf('const PREZZI_BENZINA_IDS=');
+  const mapEnd = app.indexOf('\nlet S=load();', mapStart);
+  assert.ok(seedStart >= 0 && seedEnd > seedStart, 'aree preimpostate presenti');
+  assert.ok(mapStart >= 0 && mapEnd > mapStart, 'mappa PB presente');
+  vm.runInContext(app.slice(seedStart, seedEnd), ctx);
+  vm.runInContext(app.slice(mapStart, mapEnd), ctx);
+  vm.runInContext(section('function workbookAreaKey(x)', 'function applyWorkbookMetadata(station,source=null)'), ctx);
+  const seeded = vm.runInContext('SEED', ctx);
+  const missing = seeded
+    .filter(([dir, name]) => !/^https:\/\/www\.prezzibenzina\.it\/distributori\/\d+$/.test(ctx.prezziBenzinaUrl({ dir, name })))
+    .map(([dir, name]) => `${dir}:${name}`);
+  assert.equal(missing.length, 0, `ID PB mancanti: ${missing.join(', ')}`);
 });
 
 test('il report pre-viaggio si apre nella pagina corrente e non usa popup', () => {
@@ -351,15 +386,17 @@ test('la tabella ID Prezzi Benzina è inizializzata prima del caricamento dello 
 });
 
 
-test('la lista della tratta mostra il link Prezzi Benzina su ogni area con ID verificato', () => {
+test('il pulsante Prezzi Benzina compare su lista tratta, anomalie e aree in attesa', () => {
   const start = app.indexOf("$('#list').innerHTML=a.map(x=>");
-  const end = app.indexOf("const flagged=S.st.filter", start);
+  const end = app.indexOf('const flagged=S.st.filter', start);
   assert.ok(start >= 0 && end > start, 'lista aree della tratta presente');
   const listTemplate = app.slice(start, end);
-  assert.match(listTemplate, /pbLink=prezziBenzinaUrl\(x\)/);
-  assert.match(listTemplate, /pb-link route-pb-link/);
-  assert.match(listTemplate, /Apri su Prezzi Benzina/);
-  assert.match(listTemplate, /Collegamento Prezzi Benzina non disponibile/);
+  assert.match(listTemplate, /prezziBenzinaLinkHtml\(x,'pb-link route-pb-link'\)/);
+  const issueTemplate = app.slice(end, app.indexOf("$('#ign').innerHTML=", end));
+  assert.match(issueTemplate, /actions.push\(prezziBenzinaLinkHtml\(x\)\)/);
+  assert.match(issueTemplate, /\$\{prezziBenzinaLinkHtml\(x\)\}/);
+  assert.match(app, /Cerca su Prezzi Benzina/);
+  assert.doesNotMatch(listTemplate, /Collegamento Prezzi Benzina non disponibile/);
 });
 
 test('la stima benzina parte da un serbatoio da 50 L al 50% senza confonderla con il GPL', () => {
@@ -449,7 +486,7 @@ test('il tema azzurro chiaro è coerente tra pagina, manifest e versione service
   assert.match(html, /fuel-petrol-label/);
   assert.equal(manifest.background_color, '#eaf5fb');
   assert.equal(manifest.theme_color, '#dff2fc');
-  assert.match(sw, /gpl-v2-20-0/);
+  assert.match(sw, /gpl-v2-20-1/);
 });
 
 test('il pianificatore può usare la benzina come ponte verso una pompa GPL oltre la finestra GPL prudenziale', () => {

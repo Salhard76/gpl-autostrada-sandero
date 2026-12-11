@@ -1,6 +1,6 @@
-# GPL Autostrada Sandero · v2.20.0
+# GPL Autostrada Sandero · v2.20.1
 
-La versione 2.20.0 completa la stima del doppio carburante, rende più leggibile lo stato di sicurezza GPL e introduce il tema azzurro chiaro, il backup completo e il controllo diagnostico dei dati.
+La versione 2.20.1 corregge i collegamenti Prezzi Benzina e conserva le funzioni del doppio carburante, dello stato di sicurezza GPL, del tema azzurro chiaro, del backup completo e del controllo diagnostico.
 
 - Serbatoio benzina configurabile (predefinito 50 L) e livello iniziale predefinito 50%. Se non viene inserita l'autonomia benzina del cruscotto, il piano stima i km teorici dai litri e dal consumo benzina configurato/appreso.
 - La benzina resta supporto di continuità: la riserva GPL protetta continua a guidare la scelta delle soste. La stima benzina non è una garanzia di autonomia reale.
@@ -22,7 +22,7 @@ La versione 2.20.0 completa la stima del doppio carburante, rende più leggibile
 - Le aree senza corrispondenza certa non ricevono un link. I codici sono abbinati a direzione, nome, ramo e chilometraggio, evitando schede omonime non pertinenti.
 - Nessuna modifica alle regole di priorità dei prezzi manuali o alla sincronizzazione Firebase.
 
-# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.20.0)
+# GPL Autostrada · Dacia Sandero Stepway Eco-G 120 (v2.20.1)
 
 ## v2.16.0 — Identità grafica e scheda Informazioni
 

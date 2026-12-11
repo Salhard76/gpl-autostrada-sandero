@@ -1,3 +1,10 @@
+## v2.20.1 — Collegamenti Prezzi Benzina completi
+
+- Aggiunti gli ID verificati di Arno Ovest (8600) e San Nicola Ovest (11027), mancanti nella mappa della versione precedente.
+- Il pulsante Prezzi Benzina compare ora in tutte le schede area, incluse le anomalie e le aree in attesa di posizionamento.
+- Per le aree con ID verificato apre direttamente la scheda del distributore; per quelle senza ID propone l'apertura della ricerca generale Prezzi Benzina, senza inventare identificativi.
+- Aggiornata la cache Service Worker a `gpl-v2-20-1`.
+
 # CHANGELOG — GPL Autostrada Sandero
 
 ## v2.20.0 — Doppio carburante, sicurezza e leggibilità
