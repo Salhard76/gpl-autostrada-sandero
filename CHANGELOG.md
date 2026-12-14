@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## v2.20.6 — progressive automatiche Arno e segnalazioni pertinenti (14 dicembre 2026)
+- Inserite Arno Ovest (A1 km 321,5) nella tratta Genova → Napoli a 261,1 km dalla partenza e Arno Est (A1 km 330,8) nella tratta Napoli → Genova a 431,2 km dalla partenza. Le progressive sono derivate dagli ancoraggi già calibrati di Badia Al Pino Ovest/Est e dalla differenza dei km autostradali sulla stessa carreggiata.
+- Rimosse Arno Est e Arno Ovest dalle aree da completare/posizionare; la migrazione conserva prezzi personali, conferme, cronologia e dati importati, corregge direzione e progressiva e rimuove duplicati pendenti.
+- Applicata la stessa normalizzazione durante la fusione Firebase: vecchi record cloud non possono riportare Arno tra le aree pendenti.
+- Corretto il filtro “Aree da verificare”: la sola etichetta INSERITO DA TE / CONFERMATO DA TE non genera più una falsa anomalia. Restano visibili problemi effettivi, differenze con prezzi personali protetti, prezzi automatici non utilizzabili e chiusure/disponibilità.
+- Esplicitato il motivo di ogni segnalazione; normalizzazione dei nomi area compatibile con località tra parentesi.
+- Aggiornata cache Service Worker a `gpl-v2-20-6`. `prezzi.json`, configurazione Firebase e regole Firestore non modificati.
+- Verifica locale: **75/75 test automatici superati**; sintassi JavaScript controllata per app, parser e service worker.
+- Aggiunti test di regressione per progressiva, migrazione, conservazione del prezzo personale, cloud merge e filtro delle segnalazioni.
+
 ## v2.20.5 — verifica prezzi, aree e cancellazione viaggi (14 dicembre 2026)
 - Chiarita nell’interfaccia la differenza tra **snapshot MIMIT** (fotografia dei prezzi in vigore alle 08:00 della data di estrazione) e **file elaborato** (data/ora in cui l’archivio è stato generato). Il timestamp di generazione non viene più presentato come se fosse la data dei prezzi.
 - Ridotto il rumore degli avvisi di anzianità: una comunicazione MIMIT fino a 14 giorni non genera un richiamo automatico; tra 15 e 30 giorni appare un avviso informativo; oltre 30 giorni il prezzo automatico resta escluso da BEST e Piano. I prezzi personali protetti restano utilizzabili.

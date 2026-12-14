@@ -544,7 +544,7 @@ test('il tema azzurro chiaro è coerente tra pagina, manifest e versione service
   assert.match(html, /fuel-petrol-label/);
   assert.equal(manifest.background_color, '#eaf5fb');
   assert.equal(manifest.theme_color, '#dff2fc');
-  assert.match(sw, /gpl-v2-20-5/);
+  assert.match(sw, /gpl-v2-20-6/);
 });
 
 test('il pianificatore può usare la benzina come ponte verso una pompa GPL oltre la finestra GPL prudenziale', () => {
@@ -580,4 +580,76 @@ test('la proiezione del viaggio usa la benzina prima di consumare la riserva GPL
   assert.equal(projected.g, 80);
   assert.equal(projected.b, 389);
   assert.equal(projected.travel, 300);
+});
+
+test('Arno Ovest ed Est vengono posizionate automaticamente sulle rispettive tratte', () => {
+  const ctx = context({
+    S: {
+      st: [{ id: 'old-est', dir: 'NG', name: 'Arno Est', ramo: 'A1', km: 330.8, d: null, gpl: 0.815, ts: 100, src: 'MIMIT Osservaprezzi', priceOwner: 'imported', sourceTag: 'PB', pbId: '24615' }],
+      ign: [{ id: 'old-ovest', dir: 'GN', name: 'IP - Arno (Reggello) Ovest', ramo: 'A1', km: 321.5, d: null, gpl: 0.929, ts: 200, src: 'inserito da te', priceOwner: 'user', sourceTag: 'PB', pbId: '8600', priceHistory: [{ price: 0.929, ts: 200, owner: 'user' }], requiresManualProgress: true }]
+    }
+  });
+  vm.runInContext(section('function routeAreaNorm(', 'const OLD_TS='), ctx);
+  vm.runInContext(section('function ensureArnoStations(', 'function init(){'), ctx);
+  const changed = vm.runInContext('ensureArnoStations()', ctx);
+  assert.equal(changed, true);
+  const state = ctx.S;
+  assert.equal(state.st.filter(x => /arno/i.test(x.name)).length, 2);
+  assert.equal(state.ign.some(x => /arno/i.test(x.name)), false);
+  const ovest = state.st.find(x => x.name === 'Arno Ovest');
+  const est = state.st.find(x => x.name === 'Arno Est');
+  assert.equal(ovest.dir, 'GN');
+  assert.equal(ovest.km, 321.5);
+  assert.equal(ovest.d, 261.1);
+  assert.equal(ovest.pbId, '8600');
+  assert.equal(ovest.gpl, 0.929);
+  assert.equal(ovest.priceOwner, 'user');
+  assert.equal(ovest.requiresManualProgress, false);
+  assert.equal(est.dir, 'NG');
+  assert.equal(est.km, 330.8);
+  assert.equal(est.d, 431.2);
+  assert.equal(est.pbId, '24615');
+  assert.equal(est.gpl, 0.815);
+  assert.equal(est.requiresManualProgress, false);
+});
+
+test('Arno è presente nei dati base con progressive coerenti e link PB diretti', () => {
+  const seedStart = app.indexOf('const SEED=');
+  const seedEnd = app.indexOf('const ROUTE_PROGRESS_MIGRATION=', seedStart);
+  const seedBlock = app.slice(seedStart, seedEnd);
+  assert.match(seedBlock, /\['GN','Arno Ovest','A1',321\.5,261\.1/);
+  assert.match(seedBlock, /\['NG','Arno Est','A1',330\.8,431\.2/);
+  assert.match(app, /'GN\|arnoovest':'8600'/);
+  assert.match(app, /'NG\|arnoest':'24615'/);
+  assert.match(app, /ensureArnoStations\(mergedState\)/);
+});
+
+test('Aree da verificare ignora stati personali e importazioni ormai coincidenti, ma conserva problemi reali', () => {
+  const ctx = context({
+    priceTooOldForPlanning: () => false,
+    lastImportedPriceLabel: station => station.lastImported && !station.lastImported.same ? 'differenza' : ''
+  });
+  vm.runInContext(section('function actionableImportIssues(', 'function mimitSnapshotAgeDays'), ctx);
+  const samePersonal = { priceOwner: 'user', reviewStatus: 'manual', gpl: 0.989, ev: [], importIssues: ['Prezzo importato 0,989 €/L non applicato perché il tuo prezzo personale ha priorità.'], lastImported: { gpl: 0.989, same: true } };
+  assert.equal(ctx.stationNeedsAttention ? ctx.stationNeedsAttention(samePersonal) : vm.runInContext('stationNeedsAttention(s)', Object.assign(ctx, { s: samePersonal })), false);
+  assert.equal(ctx.actionableImportIssues(samePersonal).length, 0);
+  const userOnly = { priceOwner: 'user', reviewStatus: 'confirmed', gpl: 0.899, ev: [], importIssues: [] };
+  assert.equal(ctx.actionableImportIssues(userOnly).length, 0);
+  const protectedDifference = { priceOwner: 'user', gpl: 0.948, ev: [], importIssues: ['Prezzo importato 0,959 €/L non applicato perché il tuo prezzo personale ha priorità.'], lastImported: { same: false, gpl: 0.959 } };
+  assert.equal(ctx.actionableImportIssues(protectedDifference).length, 1);
+  assert.equal(ctx.stationNeedsAttention ? ctx.stationNeedsAttention(protectedDifference) : true, true);
+  const closure = { priceOwner: 'user', gpl: 0.899, ev: [[21, 0, 6, 0, '2026-12-17', '2026-12-18']], importIssues: ['CHIUSURA DIURNA PROGRAMMATA: 17/12/2026 21:00 - 18/12/2026 06:00'] };
+  assert.equal(ctx.actionableImportIssues(closure).length, 0);
+  assert.equal(ctx.stationHasPriceIssue(closure), false);
+  assert.equal(ctx.stationNeedsAttention(closure), true);
+  assert.equal(ctx.stationHasPriceIssue(protectedDifference), true);
+  const missingMimit = { priceOwner: 'user', gpl: 0.948, ev: [], importIssues: ['La lista attuale non riporta un prezzo GPL: mantenuto il tuo prezzo personale inserito o confermato.'] };
+  assert.equal(ctx.actionableImportIssues(missingMimit).length, 1);
+  assert.match(app, /function stationHasPriceIssue\(station\)/);
+  assert.match(app, /if\(priceReview&&priceOK\(x\.gpl\)&&x\.priceOwner!=='user'\)actions\.push/);
+});
+
+test('l’importazione di Arno riconosce il nome con località tra parentesi e assegna la progressiva nota', () => {
+  assert.match(app, /const arno=ARNO_ROUTE_POSITIONS\[`\$\{dir\}\|\$\{routeAreaNorm\(x\.name\)\}`\]/);
+  assert.match(app, /const exact=pool\.filter\(t=>routeAreaNorm\(t\.name\)===routeAreaNorm\(x\.name\)\)/);
 });

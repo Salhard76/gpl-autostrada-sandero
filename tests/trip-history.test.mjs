@@ -72,7 +72,7 @@ test('la cancellazione di un archivio legacy resta efficace quando Firebase rest
   cloudArray: value => Array.isArray(value) ? value : [],
   cloudClone: value => value == null ? value : JSON.parse(JSON.stringify(value)),
   cloudUnion: (a, b, key) => { const out = [], seen = new Set(); for (const item of [...(Array.isArray(a)?a:[]), ...(Array.isArray(b)?b:[])]) { const k = key(item); if (!seen.has(k)) { seen.add(k); out.push(JSON.parse(JSON.stringify(item))); } } return out; },
-  cloudMergeStations: () => [], correctKnownRoutePosition: () => {}, migrateTripPosition: () => {},
+  cloudMergeStations: () => [], correctKnownRoutePosition: () => {}, migrateTripPosition: () => {}, ensureArnoStations: state => state,
   normalizeSettings: value => value
   });
   vm.runInContext(section('function tripArchiveId(', 'function persistLocal('), ctx);
@@ -112,26 +112,11 @@ test('l’ID di un vecchio viaggio è deterministico e non dipende dall’indice
   assert.equal(idA, idB);
 });
 
-test('Arno Est viene spostata tra le aree da completare e non usa il km autostradale come progressiva', () => {
-  const { ctx, state } = baseContext({
-    S: { st: [{ id: 33, dir: 'GN', name: 'Arno Est', ramo: 'A1', km: 330.8, d: 321.5, gpl: .815, priceOwner: 'imported' }], ign: [] },
-    nk: value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, ''),
-    pendingAreaKey: x => `${x.dir}|${x.name}|${x.km}`,
-    routeTotal: () => 710.7, hasNum: value => value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value))
-  });
-  vm.runInContext(section('function ensureArnoEstPending()', '\nfunction init()'), ctx);
-  assert.equal(vm.runInContext('ensureArnoEstPending()', ctx), true);
-  const pending = vm.runInContext('S.ign[0]', ctx);
-  assert.equal(state.st.length, 0);
-  assert.equal(pending.dir, 'NG');
-  assert.equal(pending.km, 330.8);
-  assert.equal(pending.d, null);
-  assert.equal(pending.pbId, '24615');
-  assert.equal(pending.requiresManualProgress, true);
-});
-
-test('migrazione Arno Est persiste la modifica prima dell’inizializzazione della UI', () => {
-  assert.match(app, /if\(ensureArnoEstPending\(\)\)persistLocal\(false,false\);\s*init\(\);/);
+test('la migrazione Arno usa progressiva automatica e non richiede completamento manuale', () => {
+  assert.match(app, /function ensureArnoStations\(state=S\)/);
+  assert.match(app, /'GN\|arnoovest':\{name:'Arno Ovest',[^}]*d:261\.1/);
+  assert.match(app, /'NG\|arnoest':\{name:'Arno Est',[^}]*d:431\.2/);
+  assert.match(app, /if\(ensureArnoStations\(\)\)persistLocal\(true,false\);\s*init\(\);/);
 });
 
 test('cloud join assegna ID stabili anche ai viaggi archiviati prima della migrazione', () => {
@@ -154,7 +139,7 @@ test('la fusione Firebase non ripristina log, campioni o viaggi già cancellati 
       }
       return out;
     },
-    cloudMergeStations: () => [], correctKnownRoutePosition: () => {}, migrateTripPosition: () => {},
+    cloudMergeStations: () => [], correctKnownRoutePosition: () => {}, migrateTripPosition: () => {}, ensureArnoStations: state => state,
     normalizeSettings: value => value,
   });
   vm.runInContext(section('function tripArchiveId(', 'function persistLocal('), ctx);

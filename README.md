@@ -1,6 +1,6 @@
-# GPL Autostrada Sandero · v2.20.5
+# GPL Autostrada Sandero · v2.20.6
 
-La versione 2.20.5 aggiunge la verifica delle date MIMIT, riduce gli avvisi di anzianità non necessari, completa l’associazione direzionale di Arno Est e permette di annullare o cancellare viaggi con reset dell’apprendimento e sincronizzazione delle cancellazioni. La versione 2.20.4 corregge l’impaginazione della lista «Aree e prezzi lungo il percorso» su smartphone: il prezzo resta nella propria colonna e la descrizione MIMIT viene spostata su una riga dedicata a tutta larghezza. La versione 2.20.3 aveva già corretto le schede delle anomalie e i relativi pulsanti. La versione 2.20.2 consolida la sincronizzazione MIMIT, la protezione del piano durante il viaggio, la conferma esplicita della benzina stimata e i controlli offline. Conserva i collegamenti Prezzi Benzina, il report PRE-VIAGGIO, il doppio carburante, il tema azzurro, il backup e la diagnostica.
+La versione 2.20.6 posiziona automaticamente Arno Ovest (261,1 km da Genova) e Arno Est (431,2 km da Napoli), elimina le false segnalazioni dovute al solo stato “INSERITO/CONFERMATO DA TE” e rende esplicito il motivo di ogni elemento mostrato in “Aree da verificare”. La migrazione conserva prezzi personali e cronologia, rimuove i duplicati pendenti e viene applicata anche durante la fusione Firebase. La versione 2.20.5 aggiunge la verifica delle date MIMIT, riduce gli avvisi di anzianità non necessari e permette di annullare o cancellare viaggi con reset dell’apprendimento e sincronizzazione delle cancellazioni. La versione 2.20.4 corregge l’impaginazione della lista «Aree e prezzi lungo il percorso» su smartphone: il prezzo resta nella propria colonna e la descrizione MIMIT viene spostata su una riga dedicata a tutta larghezza. La versione 2.20.3 aveva già corretto le schede delle anomalie e i relativi pulsanti. La versione 2.20.2 consolida la sincronizzazione MIMIT, la protezione del piano durante il viaggio, la conferma esplicita della benzina stimata e i controlli offline. Conserva i collegamenti Prezzi Benzina, il report PRE-VIAGGIO, il doppio carburante, il tema azzurro, il backup e la diagnostica.
 
 - Serbatoio benzina configurabile (predefinito 50 L) e livello iniziale predefinito 50%. Se non viene inserita l'autonomia benzina del cruscotto, l'app propone una stima dai litri e dal consumo configurato/appreso; richiede conferma esplicita prima di usarla nel piano.
 - La benzina resta supporto di continuità: la riserva GPL protetta continua a guidare la scelta delle soste. La stima benzina non è una garanzia di autonomia reale.
@@ -15,7 +15,23 @@ La versione 2.20.5 aggiunge la verifica delle date MIMIT, riduce gli avvisi di a
 - La stima benzina (non una lettura reale) richiede conferma prima di essere usata nel piano. Ogni modifica a serbatoio, livello o consumo invalida la conferma.
 - Limite di sicurezza Firestore: ogni documento esportato è controllato prima della scrittura e non supera la soglia prudenziale interna di 850 KB. Il backup JSON completo resta consigliato; lo storico non viene cancellato automaticamente.
 - I test app e i test del parser prezzi sono in job separati: una regressione dell’interfaccia non blocca la pubblicazione del listino.
-- Verifica tecnica del rilascio: **72 test automatici superati**, controlli `node --check` su app, parser, service worker e modulo di normalizzazione; test di regressione per MIMIT, piano, benzina, cloud e fallback offline. La prova finale su telefono reale resta necessaria dopo la pubblicazione.
+- Verifica tecnica del rilascio: **75 test automatici superati**, controlli `node --check` su app, parser, service worker e modulo di normalizzazione; test di regressione per MIMIT, piano, benzina, cloud e fallback offline. La prova finale su telefono reale resta necessaria dopo la pubblicazione.
+
+## v2.20.6 — progressive automatiche Arno e segnalazioni pertinenti
+
+- Aggiunte Arno Ovest (A1 km 321,5) alla tratta Genova → Napoli con progressiva 261,1 km e Arno Est (A1 km 330,8) alla tratta Napoli → Genova con progressiva 431,2 km. Progressive derivate dagli ancoraggi stradali già presenti: Badia Al Pino Ovest/Est e differenza dei km autostradali sulla stessa carreggiata.
+- Rimosse entrambe le aree Arno dalle aree pendenti: non richiedono più il pulsante “Completa / posiziona”. La migrazione sposta i record pendenti nel Piano, corregge direzione e posizione, conserva prezzi personali, conferme e cronologia ed elimina eventuali duplicati.
+- La stessa normalizzazione viene applicata anche durante la fusione Firebase, evitando che un vecchio record cloud ripristini Arno tra le aree da posizionare.
+- La lista “Aree da verificare” non include più una stazione soltanto perché ha lo stato “INSERITO DA TE” o “CONFERMATO DA TE”: restano visibili problemi reali, differenze di prezzo protetto, prezzi automatici non utilizzabili e chiusure/disponibilità.
+- Ogni scheda segnalata indica il motivo (prezzo/abbinamento, differenza protetta o chiusura/disponibilità), così una chiusura programmata non viene confusa con un errore di prezzo.
+- Il confronto dei nomi area ignora anche località tra parentesi (es. “IP - Arno (Reggello) Ovest”) per associare correttamente i record importati.
+- Aggiornata la cache Service Worker a `gpl-v2-20-6`; `prezzi.json`, Firebase e le sue regole non sono modificati.
+
+## v2.20.6 — progressive Arno e segnalazioni pertinenti
+
+Arno Ovest ed Est sono posizionate automaticamente sulle rispettive tratte, con progressive calcolate dagli ancoraggi già calibrati e senza pulsante manuale di posizionamento. Le aree da verificare mostrano solo problemi reali: uno stato personale o un messaggio di importazione ormai coincidente non genera una falsa anomalia. Le chiusure restano evidenziate separatamente e non propongono la conferma del prezzo quando il prezzo non è il problema. I pulsanti di conferma compaiono solo in presenza di una criticità sul dato prezzo.
+
+**Verifica locale: 75 test automatici superati.**
 
 ## v2.20.5 — verifiche prezzi e gestione viaggi
 
@@ -27,7 +43,7 @@ La versione 2.20.5 aggiunge la verifica delle date MIMIT, riduce gli avvisi di a
 - **Storico:** ogni viaggio archiviato ha il comando “Elimina”. È disponibile anche “Elimina tutto lo storico e l’apprendimento”. Prima dell’eliminazione viene spiegato che l’apprendimento è globale e viene azzerato per intero, non soltanto per il viaggio selezionato. Le cancellazioni sono propagate a Firebase con marcatori anti-ripristino.
 - Gli ID dei viaggi precedenti sono migrati a identificativi deterministici. Il merge cloud filtra log, campioni e viaggi cancellati anche quando i marcatori di reset coincidono tra dispositivi.
 - Workflow app-validation aggiornato per includere test di layout, prezzi, storico e cloud; il job MIMIT continua ad eseguire separatamente i test del parser.
-- Verifica locale: **72 test automatici superati**. La sincronizzazione Firebase reale e la prova finale su telefono devono essere controllate dopo la pubblicazione.
+- Verifica locale: **75 test automatici superati**. La sincronizzazione Firebase reale e la prova finale su telefono devono essere controllate dopo la pubblicazione.
 
 
 ## v2.20.4 — Correzione lista aree smartphone
