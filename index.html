@@ -335,6 +335,17 @@ nav button{font-size:11px}
   .route-list-row>.route-price-age{font-size:10px}
 }
 
+
+.history-wrap{display:grid;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#d6e5ec)}
+.history-wrap>small{line-height:1.35;color:var(--muted)}
+.history-trip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--line,#d6e5ec);border-radius:10px;background:var(--soft,#f1f8fc);min-width:0}
+.history-trip>div{min-width:0;flex:1;overflow-wrap:anywhere}
+.history-trip small{display:block;color:var(--muted);margin-top:3px}
+.delete-trip{flex:0 0 auto;border:1px solid #b94a48;background:#fff7f6;color:#9b2f2c;border-radius:9px;padding:9px 12px;font-weight:700;white-space:normal}
+.delete-trip:disabled{opacity:.5;cursor:not-allowed}
+.cancel-trip{margin-top:10px;width:100%}
+.delete-all-trips{width:100%;margin-top:6px}
+
 </style>
 </head>
 <body>
@@ -344,7 +355,7 @@ nav button{font-size:11px}
    <img class="brand-icon" src="icon-192.png" alt="">
    <div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div>
   </div>
-  <div class="head-actions"><small class="app-version" id="appVersion">v2.20.3</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
+  <div class="head-actions"><small class="app-version" id="appVersion">v2.20.5</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
  </div>
 </header>
 <dialog id="infoDialog" class="info-dialog" aria-labelledby="infoTitle">
@@ -434,7 +445,7 @@ nav button{font-size:11px}
   </details>
   <button class="pri" id="rs">Salva rifornimento</button><div id="learnHint" aria-live="polite"></div>
  </div>
- <div class="card"><h3>Viaggio in corso</h3><div id="sum"></div><div id="log"></div>
+ <div class="card"><h3>Viaggio in corso</h3><div id="sum"></div><div id="log"></div><button type="button" id="cancelTrip" class="delete-trip cancel-trip" hidden>Annulla viaggio e riparti da zero</button><small id="cancelTripHint" class="hint" hidden>L’annullamento non archivia il viaggio: elimina i dati della sessione e azzera l’apprendimento automatico non attribuibile con certezza a un singolo viaggio.</small>
   <details><summary>Chiudi viaggio e registra tempi</summary>
    <div class="g" style="margin-top:8px">
     <label>Contachilometri finale<input id="endOdo" type="number" step="0.1" inputmode="decimal"></label>

@@ -271,7 +271,7 @@ test('MIMIT sceglie la comunicazione più recente fra duplicati della stessa pom
 
 test('una modifica manuale salva il prezzo personale anche per un’area senza posizione e riduce i richiami MIMIT', () => {
   const ctx = context();
-  vm.runInContext(section('function clearMimitReview(item)', '/* ---------- prezzi automatici MIMIT'), ctx);
+  vm.runInContext(section('function clearResolvedMimitIssues(item)', '/* ---------- prezzi automatici MIMIT'), ctx);
   const pending = { name: 'Serravalle Sud', dir: 'GN', ramo: 'A11', km: 35.5, d: null, gpl: 0.969, ts: 10, src: 'Autostrade.it', priceOwner: 'imported', importIssues: ['MIMIT: nessuna corrispondenza certa per nome, autostrada e posizione'], issues: [] };
   const saved = ctx.setPersonalPrice(pending, 0.949, 500, 'modifica manuale');
   assert.equal(saved, true);
@@ -284,7 +284,7 @@ test('una modifica manuale salva il prezzo personale anche per un’area senza p
 
 test('confermare il prezzo proposto lo protegge come prezzo personale', () => {
   const ctx = context();
-  vm.runInContext(section('function clearMimitReview(item)', 'function overwritePrompt'), ctx);
+  vm.runInContext(section('function clearResolvedMimitIssues(item)', 'function overwritePrompt'), ctx);
   const station = { name: 'San Nicola Est', gpl: 0.943, ts: 10, src: 'MIMIT Osservaprezzi', priceOwner: 'imported', importIssues: ['MIMIT: nessuna corrispondenza certa per nome, autostrada e posizione'] };
   assert.equal(ctx.confirmPriceForStation(station), true);
   assert.equal(station.priceOwner, 'user');
@@ -544,7 +544,7 @@ test('il tema azzurro chiaro è coerente tra pagina, manifest e versione service
   assert.match(html, /fuel-petrol-label/);
   assert.equal(manifest.background_color, '#eaf5fb');
   assert.equal(manifest.theme_color, '#dff2fc');
-  assert.match(sw, /gpl-v2-20-4/);
+  assert.match(sw, /gpl-v2-20-5/);
 });
 
 test('il pianificatore può usare la benzina come ponte verso una pompa GPL oltre la finestra GPL prudenziale', () => {

@@ -1,6 +1,6 @@
 
 'use strict';
-const APP_VERSION='2.20.4';
+const APP_VERSION='2.20.5';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
 const ROUTE_TOTAL={GN:702.6,NG:710.7};
 const routeTotal=dir=>ROUTE_TOTAL[dir]??ROUTE_TOTAL.GN;
@@ -61,7 +61,7 @@ const PREZZI_BENZINA_IDS={
  'NG|lamacchiaest':'6355','NG|prenestinaest':'10061','NG|mascheroneest':'11356',
  'NG|flaminiaest':'9157','NG|tevereest':'9153','NG|fabroest':'9137',
  'NG|montepulcianoest':'9135','NG|lucignanoest':'7889','NG|badiaalpinoest':'9133',
- 'NG|bisenzioest':'8605','NG|montequiesanord':'9266','NG|magraest':'9320',
+ 'NG|arnoest':'24615','NG|bisenzioest':'8605','NG|montequiesanord':'9266','NG|magraest':'9320',
  'NG|brugnatoest':'5763'
 };
 let S=load();
@@ -140,12 +140,63 @@ function load(){
    if(wasGeneric&&j.trip?.m===.1)trip.m=.2;
    if(migrateTripPosition(trip,j.st))routePositionMigrated=true;
    const learn={...EMPTY_LEARN(),...(j.learn||{}),samples:{...EMPTY_LEARN().samples,...(j.learn?.samples||{})},fullAnchors:{...EMPTY_LEARN().fullAnchors,...(j.learn?.fullAnchors||{})},fuelSinceFull:{...EMPTY_LEARN().fuelSinceFull,...(j.learn?.fuelSinceFull||{})},dashboardSamples:Array.isArray(j.learn?.dashboardSamples)?j.learn.dashboardSamples:[],manualOverride:{...EMPTY_LEARN().manualOverride,...(j.learn?.manualOverride||{})},comparisons:Array.isArray(j.learn?.comparisons)?j.learn.comparisons:[],distanceChecks:Array.isArray(j.learn?.distanceChecks)?j.learn.distanceChecks:[]};
-   const state={...j,vehicle:VEHICLE_ID,st:j.st,ign:Array.isArray(j.ign)?j.ign.map(cleanImportedAreaData):[],log:Array.isArray(j.log)?j.log:[],rd:Array.isArray(j.rd)?j.rd:[],trips:Array.isArray(j.trips)?j.trips:[],learn,set:settings,trip};
+   const state={...j,vehicle:VEHICLE_ID,st:j.st,ign:Array.isArray(j.ign)?j.ign.map(cleanImportedAreaData):[],log:Array.isArray(j.log)?j.log:[],rd:Array.isArray(j.rd)?j.rd:[],trips:Array.isArray(j.trips)?j.trips:[],learn,set:settings,trip,travelDataResetAt:Number(j.travelDataResetAt)||0,learningResetAt:Number(j.learningResetAt)||0,deletedTripIds:Array.isArray(j.deletedTripIds)?j.deletedTripIds:[],clearAllTripHistoryAt:Number(j.clearAllTripHistoryAt)||0};
+   state.trips.forEach((x,i)=>{if(!x.id)x.id=tripArchiveId(x,i)});
    if(routePositionMigrated){localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(CLOUD_LOCAL_TS_KEY,String(Date.now()));}
    return state;
   }
  }catch(e){}
- return{vehicle:VEHICLE_ID,st:SEED.map((r,i)=>applyWorkbookMetadata({id:i+1,dir:r[0],name:r[1],ramo:r[2],km:r[3],d:r[4],gpl:null,ts:0,src:'elenco base · prezzo da inserire',ev:[],priceHistory:[]})),ign:[],log:[],rd:[],trips:[],learn:EMPTY_LEARN(),set:{...DEF},trip:{dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,bLevelPct:50,bTankL:50,bConsB:5.7}};
+ return{vehicle:VEHICLE_ID,st:SEED.map((r,i)=>applyWorkbookMetadata({id:i+1,dir:r[0],name:r[1],ramo:r[2],km:r[3],d:r[4],gpl:null,ts:0,src:'elenco base · prezzo da inserire',ev:[],priceHistory:[]})),ign:[],log:[],rd:[],trips:[],learn:EMPTY_LEARN(),set:{...DEF},trip:{dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,bLevelPct:50,bTankL:50,bConsB:5.7},travelDataResetAt:0,learningResetAt:0,deletedTripIds:[],clearAllTripHistoryAt:0};
+}
+function tripArchiveId(trip,index=0){
+ const date=String(trip?.date||'viaggio'),dir=String(trip?.dir||'GN'),route=Number(trip?.routeKm||0).toFixed(1),actual=Number(trip?.actualKm||trip?.odoKm||0).toFixed(1),spend=Number(trip?.actualSpend??trip?.sp??0).toFixed(2),elapsed=Number(trip?.elapsedMinutes||0),odo=Number(trip?.odoKm||0),archived=Number(trip?.archivedAt||0);
+ // ID stabile anche quando Firestore restituisce lo storico in ordine diverso.
+ // archivedAt distingue due viaggi uguali effettuati nello stesso giorno.
+ return `trip-${archived||Date.parse(date)||date.replace(/[^0-9a-z]/gi,'')}-${dir}-${route}-${actual}-${spend}-${elapsed}-${odo}`;
+}
+function tripArchiveTombstoneKeys(trip,index=0){
+ const keys=[String(trip?.id||''),tripArchiveId(trip,index)].filter(Boolean);
+ return [...new Set(keys)];
+}
+function resetTravelLearning(state=S){
+ const prior={...(state.learn?.manualOverride||{})};
+ state.learn=EMPTY_LEARN();
+ state.learn.manualOverride={cons:!!prior.cons,consB:!!prior.consB,c:!!prior.c};
+ for(const key of ['cons','consB','c'])if(!state.learn.manualOverride[key])state.set[key]=DEF[key];
+ return state;
+}
+function clearActiveTripState(state=S){
+ const old=state.trip||{},dir=old.dir==='NG'?'NG':'GN';
+ state.log=[];state.rd=[];
+ state.trip={...old,dir,pos:0,g:'',b:'',bAuto:true,bEstimateConfirmed:false,bLevelPct:Number(state.set?.levelB)||50,bTankL:Number(state.set?.tankB)||50,bConsB:Number(state.set?.consB)||5.7,initialEstimate:null,lastPlan:null,startOdo:null};
+ return state;
+}
+function markActiveTripReset(state=S){
+ state.travelDataResetAt=Date.now();state.learningResetAt=Math.max(Number(state.learningResetAt)||0,state.travelDataResetAt);
+ try{localStorage.removeItem(KEY+'.backup-before-cloud')}catch(e){}
+}
+function markLearningReset(state=S){
+ state.learningResetAt=Date.now();
+ try{localStorage.removeItem(KEY+'.backup-before-cloud')}catch(e){}
+}
+function deleteArchivedTrip(index){
+ if(isJourneyInProgress()){alert('Prima chiudi o annulla il viaggio in corso. Per evitare di mescolare i dati, lo storico si elimina quando non c’è un viaggio attivo.');return false}
+ const trip=S.trips[index];if(!trip)return false;
+ const tombstones=tripArchiveTombstoneKeys(trip,index);
+ if(!confirm(`Eliminare definitivamente il viaggio ${trip.date||''} (${trip.dir==='GN'?'Genova → Napoli':'Napoli → Genova'})?\n\nI dati del viaggio saranno rimossi anche da Firebase. Poiché l’apprendimento attuale non è separato per singolo viaggio, verranno azzerati TUTTI i campioni e i parametri appresi automaticamente. Prezzi manuali, aree, impostazioni manuali e gli altri viaggi resteranno. Operazione non annullabile.`))return false;
+ S.trips.splice(index,1);S.deletedTripIds=[...new Set([...(S.deletedTripIds||[]),...tombstones])];resetTravelLearning(S);markLearningReset(S);save();invalidatePlan();render();return true;
+}
+function deleteAllTripHistory(){
+ if(isJourneyInProgress()){alert('Prima chiudi o annulla il viaggio in corso.');return false}
+ if(!confirm(`Eliminare TUTTO lo storico dei viaggi e azzerare l’apprendimento?\n\nSaranno cancellati viaggi archiviati, confronti, campioni GPL/benzina e correzioni apprese automaticamente. Prezzi manuali, aree e impostazioni manuali resteranno. La cancellazione sarà sincronizzata anche con Firebase. Operazione non annullabile.`))return false;
+ S.trips=[];S.log=[];S.rd=[];resetTravelLearning(S);S.clearAllTripHistoryAt=Date.now();markActiveTripReset(S);save();invalidatePlan();render();return true;
+}
+function cancelActiveTrip(){
+ if(!isJourneyInProgress()){alert('Non risulta un viaggio attivo da annullare.');return false}
+ if(!confirm(`Annullare il viaggio in corso e ripartire da zero?\n\nNon verrà creato alcun elemento nello storico. Saranno eliminati i rifornimenti e i dati raccolti in questa sessione e azzerato l’apprendimento automatico, perché i campioni non sono separabili con certezza per viaggio. I viaggi già archiviati, i prezzi manuali, le aree e le impostazioni manuali resteranno. La cancellazione sarà sincronizzata con Firebase.`))return false;
+ clearActiveTripState(S);resetTravelLearning(S);markActiveTripReset(S);clearPlanDrafts();
+ ['endOdo','endG','endB','endElapsed','endDriving'].forEach(id=>{const el=$('#'+id);if(el)el.value=''});
+ save();invalidatePlan();render();tab('piano');return true;
 }
 function persistLocal(markModified=true,queueCloud=true){
  try{
@@ -196,6 +247,7 @@ function lastImportedPriceLabel(x){
  const source=priceSourceLabel({src:v.src,sourceTag:x?.sourceTag,name:x?.name});
  const date=Number(v.ts)>0?new Date(Number(v.ts)).toLocaleDateString('it-IT'):'';
  const snapshot=v.snapshotDate?` · snapshot ${compactDate(v.snapshotDate)}`:'';
+ if(x.priceOwner==='user'&&/mimit/i.test(String(v.src||''))&&priceOK(x.gpl))return `Differenza MIMIT: ${p3(v.gpl)} €/L${snapshot|| (date?` · ${date}`:'')}. Resta attivo il tuo prezzo protetto: ${p3(x.gpl)} €/L.`;
  return `Rilevazione non applicata: ${p3(v.gpl)} €/L · ${source}${snapshot|| (date?` · ${date}`:'')}`;
 }
 function age(x){
@@ -236,10 +288,18 @@ function compactClosures(events){
 function conciseIssues(issues){
  return (Array.isArray(issues)?issues:[]).filter(v=>!/^CHIUSURA DIURNA PROGRAMMATA\s*:/i.test(String(v))).map(v=>/^Chiusura area segnalata|^Chiusura dell’intera area/i.test(String(v))?'Chiusura senza orari leggibili: verifica manualmente.':String(v));
 }
+function clearResolvedMimitIssues(item){
+ if(!item||typeof item!=='object')return false;
+ let changed=false;
+ const resolved=/^(?:MIMIT: nessuna corrispondenza certa|Prezzo MIMIT non verificato da oltre 30 giorni|Prezzo GPL da inserire manualmente|Prezzo GPL non presente|Prezzo GPL presente ma non riconosciuto|Prezzo GPL mancante)/i;
+ for(const field of ['importIssues','issues'])if(Array.isArray(item[field])){const next=item[field].filter(v=>!resolved.test(String(v)));if(next.length!==item[field].length){item[field]=next;changed=true}}
+ if(priceOK(item.gpl))item.importMissingGpl=false;
+ return changed;
+}
 function clearMimitReview(item){
  if(!item||typeof item!=='object')return;
  item.mimitNeedsReview=false;delete item.mimitReviewReason;delete item.mimitReviewSnapshot;
- for(const field of ['importIssues','issues'])if(Array.isArray(item[field]))item[field]=item[field].filter(v=>!/^MIMIT: nessuna corrispondenza certa/i.test(String(v))&&!/^Prezzo MIMIT non verificato da oltre 30 giorni/i.test(String(v)));
+ clearResolvedMimitIssues(item);
 }
 function setPersonalPrice(item,price,stamp=Date.now(),source='modifica manuale'){
  if(!item||!priceOK(price))return false;
@@ -472,9 +532,9 @@ function priceEligibleForPlanning(station,now=Date.now()){
 function priceFreshnessNote(station,now=Date.now()){
  const age=mimitPriceAgeDays(station,now);
  if(age===Infinity)return 'Comunicazione MIMIT non disponibile: prezzo da verificare.';
- if(age===null||age<=7)return '';
+ if(age===null||age<=14)return '';
  if(age>30&&station?.priceOwner!=='user')return `Comunicazione MIMIT di ${age} giorni fa: escluso da BEST e Piano finché non viene confermato o aggiornato.`;
- return `Ultima comunicazione MIMIT ${age} giorni fa: prezzo da controllare.`;
+ return `Ultima comunicazione MIMIT ${age} giorni fa: verifica consigliata (avviso di anzianità, non prova di prezzo errato).`;
 }
 function mimitSnapshotAgeDays(date){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||'')))return null;
@@ -487,6 +547,12 @@ function mimitSnapshotLabel(data){
  const date=String(data?.estrazione||'');
  const d=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T12:00:00').toLocaleDateString('it-IT'):'data non disponibile';
  return `prezzi in vigore alle 08:00 del ${d}`;
+}
+function mimitSnapshotExplanation(data,generated){
+ const date=String(data?.estrazione||''),days=mimitSnapshotAgeDays(date);
+ const valid=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T12:00:00').toLocaleDateString('it-IT'):'data non disponibile';
+ const age=days===null?'':days===0?'rilevazione di oggi':`rilevazione di ${days} ${days===1?'giorno':'giorni'} fa`;
+ return `Lo snapshot è la fotografia dei prezzi comunicati dai gestori e in vigore alle 08:00 del ${valid} (${age}). “File elaborato” indica quando è stato generato questo archivio, non quando i prezzi sono stati rilevati. Il dato MIMIT non è in tempo reale.`;
 }
 function emptyMimitCounters(){return{updated:0,updatedPending:0,overwritten:0,kept:0,samePersonal:0,newer:0,stale:0,manuallyHandled:0,missing:[]}}
 function mimitReportDirection(station,knownAreas=[]){
@@ -573,6 +639,7 @@ async function syncMimit(manual){
   }
   if(String(st.mimitId)!==String(m.id)){st.mimitId=m.id;changed=true}
   if(st.mimitNeedsReview){clearMimitReview(st);changed=true;}
+  if(clearResolvedMimitIssues(st))changed=true;
   const stamp=Number(m.ts)||snapshotTs||Date.now();
   const metadata={mode:m.mode||'',snapshotDate,communicatedAt:Number(m.communicatedAt)||0,generatedAt:String(data.generatedAt||'')};
   const communicationAge=metadata.communicatedAt?Math.max(0,Math.floor((Date.now()-metadata.communicatedAt)/DAY)):Infinity;
@@ -606,8 +673,8 @@ async function syncMimit(manual){
   if(journeyActive){persistLocal(true,false);cloud.dirty=true;}else save();
   if(shouldInvalidatePlanAfterMimitSync(planRelevantChange)){invalidatePlan();render()}
  }
- const days=mimitSnapshotAgeDays(snapshotDate),ageNote=days===null?'':days<=1?' · dato recente':` · <b class="${days>=3?'er':'wa'}">snapshot di ${days} giorni fa</b>`;
- const generated=data.generatedAt?new Date(data.generatedAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):'non indicato';
+ const generated=data.generatedAt?new Date(data.generatedAt).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short',timeZone:'Europe/Rome'}):'non indicato';
+ const snapshotExplanation=mimitSnapshotExplanation(data,generated);
  const total=aggregateMimitCounters(report);
  const directionHtml=[
   renderMimitCounters('Genova → Napoli',report.GN),
@@ -621,7 +688,7 @@ async function syncMimit(manual){
  // riguardino una delle nostre aree: non mostriamo quindi un avviso generico.
  // I conteggi restano nel file prezzi.json per diagnostica; gli eventuali
  // mancati abbinamenti delle aree preimpostate sono già elencati nel report sopra.
- say(`<div class="hint mimit-result"><b>Prezzi MIMIT · ${esc(mimitSnapshotLabel(data))}</b><br>File elaborato: ${esc(generated)}${ageNote}${journeyNote}<div class="mimit-report-heading">Esito per direzione</div>${directionHtml}${unknownHtml}${totalHtml}</div>`);
+ say(`<div class="hint mimit-result"><b>Prezzi MIMIT · ${esc(mimitSnapshotLabel(data))}</b><br>File elaborato: ${esc(generated)}<br><small>${esc(snapshotExplanation)}</small>${journeyNote}<div class="mimit-report-heading">Esito per direzione</div>${directionHtml}${unknownHtml}${totalHtml}</div>`);
 }
 
 
@@ -901,7 +968,7 @@ function recommendNextStop(o){
   const distance=x.d-o.pos,remaining=startL-distance*cl,usableAt=Math.max(0,remaining-reserveL);
   return{ s:x,distance,remaining:Math.max(0,remaining),usableAt,arrivalRange:cl>0?Math.max(0,remaining/cl):0,
    refill:Math.max(0,Math.floor((s.cap-reserveL)/STEP)*STEP-usableAt),
-   stale:!!x.ts&&(Date.now()-x.ts)/DAY>7 };
+   stale:priceFreshnessNote(x)!=='' };
  }).filter(x=>x.distance<=safeKm+1e-6&&x.remaining>=reserveL-1e-6)
   .sort((a,b)=>a.s.gpl-b.s.gpl||a.distance-b.distance);
  return{safeKm,startL,reserveL,closedN,pricedN:all.length,candidates,best:candidates[0]||null};
@@ -1284,26 +1351,64 @@ function cloudMergeLearning(remote,local,localWins){
   manualOverride:{...(r.manualOverride||{}),...(l.manualOverride||{})}
  };
 }
+function latestLearningResetSide(local,remote){
+ const l=Number(local?.learningResetAt)||0,r=Number(remote?.learningResetAt)||0;
+ // A parità di timestamp il reset è lo stesso evento propagato sui due dispositivi:
+ // scegliamo comunque un lato, evitando di riunire campioni precedenti al reset.
+ return l>0&&l>=r?'local':r>0?'remote':'';
+}
+function latestActiveResetSide(local,remote){
+ const l=Number(local?.travelDataResetAt)||0,r=Number(remote?.travelDataResetAt)||0;
+ return l>0&&l>=r?'local':r>0?'remote':'';
+}
+function archivedTripIsAfterReset(trip,resetAt){
+ if(!resetAt)return true;
+ return Number(trip?.archivedAt||0)>resetAt;
+}
 function cloudMergeState(local,remote,localWins){
  const l=local||{},r=remote||{},winner=localWins?l:r;
+ const activeReset=latestActiveResetSide(l,r),learningReset=latestLearningResetSide(l,r);
+ const resetSource=activeReset==='local'?l:activeReset==='remote'?r:null;
  const stations=cloudMergeStations(r.st,l.st);stations.forEach(correctKnownRoutePosition);
- const mergedTrip={dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,...cloudClone(winner.trip||{})};if(typeof mergedTrip.bAuto!=='boolean'){const savedB=String(mergedTrip.b??'').trim();mergedTrip.bAuto=!(savedB!==''&&Number.isFinite(Number(savedB)));}migrateTripPosition(mergedTrip,stations);
+ const mergedTrip={dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,...cloudClone((resetSource||winner).trip||{})};if(typeof mergedTrip.bAuto!=='boolean'){const savedB=String(mergedTrip.b??'').trim();mergedTrip.bAuto=!(savedB!==''&&Number.isFinite(Number(savedB)));}migrateTripPosition(mergedTrip,stations);
+ const deletedTripIds=[...new Set([...(l.deletedTripIds||[]),...(r.deletedTripIds||[])].map(String))];
+ const clearAllAt=Math.max(Number(l.clearAllTripHistoryAt)||0,Number(r.clearAllTripHistoryAt)||0);
+ const remoteTrips=cloudArray(r.trips).map((x,i)=>({...x,id:x.id||tripArchiveId(x,i)}));
+ const localTrips=cloudArray(l.trips).map((x,i)=>({...x,id:x.id||tripArchiveId(x,i)}));
+ const mergedTrips=cloudUnion(remoteTrips,localTrips,x=>tripArchiveId(x))
+  .filter(x=>!deletedTripIds.includes(String(x.id||''))&&!deletedTripIds.includes(tripArchiveId(x))&&archivedTripIsAfterReset(x,clearAllAt));
+ const travelResetAt=Math.max(Number(l.travelDataResetAt)||0,Number(r.travelDataResetAt)||0);
+ const learningResetAt=Math.max(Number(l.learningResetAt)||0,Number(r.learningResetAt)||0);
+ const mergedLog=cloudUnion(r.log,l.log,x=>x.id||`${x.t||''}|${x.k||''}|${x.f||''}|${x.L||''}|${x.total||''}|${x.w||''}`).filter(x=>!travelResetAt||Number(x.t||0)>travelResetAt);
+ const mergedRd=cloudUnion(r.rd,l.rd,x=>x.key||`${x.t||''}|${x.seg||''}|${x.pos||''}|${x.g||''}|${x.kind||''}`).filter(x=>!travelResetAt||Number(x.t||0)>travelResetAt);
+ const mergedLearning=cloudMergeLearning(r.learn,l.learn,localWins);
+ if(learningResetAt){
+  for(const fuel of ['GPL','Benzina'])mergedLearning.samples[fuel]=(mergedLearning.samples[fuel]||[]).filter(x=>Number(x.t||0)>learningResetAt);
+  mergedLearning.dashboardSamples=(mergedLearning.dashboardSamples||[]).filter(x=>Number(x.t||0)>learningResetAt);
+  mergedLearning.comparisons=(mergedLearning.comparisons||[]).filter(x=>Number(x.t||0)>learningResetAt);
+  mergedLearning.distanceChecks=(mergedLearning.distanceChecks||[]).filter(x=>Number(x.t||0)>learningResetAt);
+  for(const fuel of ['GPL','Benzina'])if(mergedLearning.fullAnchors?.[fuel]&&Number(mergedLearning.fullAnchors[fuel].t||0)<=learningResetAt)mergedLearning.fullAnchors[fuel]=null;
+ }
  return {
   vehicle:winner.vehicle||l.vehicle||r.vehicle||VEHICLE_ID,
   set:normalizeSettings({...cloudClone(winner.set||{}),res:Number(winner.set?.res)===40?80:(winner.set?.res??DEF.res)}),
   trip:mergedTrip,
   st:stations,
   ign:cloudUnion(r.ign,l.ign,x=>x.key||`${x.dir||'?'}|${nk(x.name||'')}|${road(x.ramo||'')}|${x.km??''}`),
-  log:cloudUnion(r.log,l.log,x=>x.id||`${x.t||''}|${x.k||''}|${x.f||''}|${x.L||''}|${x.total||''}|${x.w||''}`),
-  rd:cloudUnion(r.rd,l.rd,x=>x.key||`${x.t||''}|${x.seg||''}|${x.pos||''}|${x.g||''}|${x.kind||''}`),
-  trips:cloudUnion(r.trips,l.trips,x=>x.id||`${x.date||''}|${x.dir||''}|${x.routeKm??''}|${x.actualKm??''}|${x.actualSpend??''}|${x.elapsedMinutes??''}|${x.odoKm??''}`),
-  learn:cloudMergeLearning(r.learn,l.learn,localWins)
+  log:mergedLog,
+  rd:mergedRd,
+  trips:mergedTrips,
+  learn:mergedLearning,
+  travelDataResetAt:travelResetAt,
+  learningResetAt,
+  deletedTripIds,
+  clearAllTripHistoryAt:clearAllAt
  };
 }
 function cloudSplitState(state){
  const safe=cloudClone(state)||{};
  const docs={
-  base:{vehicle:safe.vehicle||VEHICLE_ID,set:safe.set||DEF,trip:safe.trip||{}},
+  base:{vehicle:safe.vehicle||VEHICLE_ID,set:safe.set||DEF,trip:safe.trip||{},travelDataResetAt:Number(safe.travelDataResetAt)||0,learningResetAt:Number(safe.learningResetAt)||0,deletedTripIds:cloudArray(safe.deletedTripIds),clearAllTripHistoryAt:Number(safe.clearAllTripHistoryAt)||0},
   // Closure events in st/ign were tuples (arrays inside arrays). Convert them
   // to Firestore maps before writing; Firestore does not support nested arrays.
   areas:{st:cloudArray(safe.st).map(cloudPackStation),ign:cloudArray(safe.ign).map(cloudPackStation)},
@@ -1322,7 +1427,7 @@ function cloudSplitState(state){
 function cloudJoinDocs(docs){
  docs=cloudFirestoreUnpack(docs||{});
  const b=docs.base||{},a=docs.areas||{},r=docs.records||{},l=docs.learning||{};
- return{vehicle:b.vehicle||VEHICLE_ID,set:b.set||{...DEF},trip:b.trip||{dir:'GN',pos:0,g:'',b:'',m:.2},st:cloudArray(a.st).map(x=>{const station=cleanImportedAreaData(cloudUnpackStation(x));correctKnownRoutePosition(station);return station}),ign:cloudArray(a.ign).map(x=>cleanImportedAreaData(cloudUnpackStation(x))),log:r.log||[],rd:r.rd||[],trips:r.trips||[],learn:l.learn||EMPTY_LEARN()};
+ return{vehicle:b.vehicle||VEHICLE_ID,set:b.set||{...DEF},trip:b.trip||{dir:'GN',pos:0,g:'',b:'',m:.2},st:cloudArray(a.st).map(x=>{const station=cleanImportedAreaData(cloudUnpackStation(x));correctKnownRoutePosition(station);return station}),ign:cloudArray(a.ign).map(x=>cleanImportedAreaData(cloudUnpackStation(x))),log:r.log||[],rd:r.rd||[],trips:cloudArray(r.trips).map((x,i)=>({...x,id:x.id||tripArchiveId(x,i)})),learn:l.learn||EMPTY_LEARN(),travelDataResetAt:Number(b.travelDataResetAt)||0,learningResetAt:Number(b.learningResetAt)||0,deletedTripIds:cloudArray(b.deletedTripIds),clearAllTripHistoryAt:Number(b.clearAllTripHistoryAt)||0};
 }
 function cloudBackupLocal(){
  try{
@@ -1737,7 +1842,7 @@ function show(){
  <div class="fuel-support"><b>BENZINA DI SUPPORTO</b><strong>${petrol.auto?'Stima serbatoio confermata':'Autonomia inserita'} · ${petrol.litres.toFixed(1).replace('.',',')} L equivalenti · ${Math.round(petrol.km)} km teorici</strong><small>${petrol.auto?`Serbatoio ${petrol.tank.toFixed(0)} L · livello impostato ${petrol.levelPct.toFixed(0)}%`:`Autonomia inserita nel piano: ${Math.round(petrol.km)} km · circa ${petrol.litres.toFixed(1).replace('.',',')} L equivalenti`} · riserva benzina protetta ${Math.round(petrol.reserveKm)} km · supporto pianificabile fino a circa ${Math.round(petrolBackup.usableKm)} km. Stima indicativa: la lettura del cruscotto, quando disponibile, prevale.</small></div>`;
  if(rec.best){
   const b=rec.best,priceFirst=pricePlan&&!pricePlan.impossible?pricePlan.stops.find(x=>String(x.s.id)===String(b.s.id)):null,litres=priceFirst?priceFirst.L:b.refill;
-  h+=`<div class="card drive-card"><small>MIGLIOR PREZZO RAGGIUNGIBILE IN SICUREZZA</small><div class="drive-name">${esc(b.s.name)}</div><div class="drive-meta">${esc(b.s.ramo)} · km ${esc(b.s.km)} · ${Math.round(b.distance)} km da qui</div><div class="drive-stats"><div><b>${p3(b.s.gpl)} €/L</b><small>prezzo GPL</small></div><div><b>${Math.max(0,litres).toFixed(1).replace('.',',')} L</b><small>litri stimati</small></div><div><b>${Math.round(b.arrivalRange)} km</b><small>autonomia all’arrivo</small></div></div><small>Cruscotto ${gInput} km · corretto ${Math.round(ge)} km · riserva protetta ${Math.round(s.res)} km. Prezzo ${esc(age(b.s))}.${b.stale?' Dato più vecchio di 7 giorni.':''}</small><a class="map-link" href="${mapsDirectionsUrl(b.s)}" target="_blank" rel="noopener">Apri area in Google Maps</a><button type="button" class="pri" data-record-stop="${b.s.id}" data-plan-choice="price">Registra rifornimento qui</button></div>`;
+  h+=`<div class="card drive-card"><small>MIGLIOR PREZZO RAGGIUNGIBILE IN SICUREZZA</small><div class="drive-name">${esc(b.s.name)}</div><div class="drive-meta">${esc(b.s.ramo)} · km ${esc(b.s.km)} · ${Math.round(b.distance)} km da qui</div><div class="drive-stats"><div><b>${p3(b.s.gpl)} €/L</b><small>prezzo GPL</small></div><div><b>${Math.max(0,litres).toFixed(1).replace('.',',')} L</b><small>litri stimati</small></div><div><b>${Math.round(b.arrivalRange)} km</b><small>autonomia all’arrivo</small></div></div><small>Cruscotto ${gInput} km · corretto ${Math.round(ge)} km · riserva protetta ${Math.round(s.res)} km. Prezzo ${esc(age(b.s))}.${b.stale?' Comunicazione MIMIT oltre 14 giorni.':''}</small><a class="map-link" href="${mapsDirectionsUrl(b.s)}" target="_blank" rel="noopener">Apri area in Google Maps</a><button type="button" class="pri" data-record-stop="${b.s.id}" data-plan-choice="price">Registra rifornimento qui</button></div>`;
   const compare=[];
   compare.push(`<div class="plan-option"><b>Prezzo migliore subito</b>${pricePlan&&!pricePlan.impossible?netCostHtml(pricePlan):'<div class="route-cost"><small>COSTO COMPARATIVO NETTO PER IL RESTO DEL VIAGGIO</small><b>non calcolabile</b></div>'}<small>Prima sosta: ${esc(b.s.name)} · ${Math.round(b.distance)} km · ${p3(b.s.gpl)} €/L.</small></div>`);
   if(optimalPlan&&!optimalPlan.impossible){
@@ -1796,7 +1901,7 @@ function render(){
  setPlanValue('im',t.m);setPlanValue('ig',t.g);setPlanValue('ib',t.bAuto===true?'':t.b);setPlanValue('io',t.startOdo??'');
  const petrolConfirm=$('#confirmPetrolEstimate');if(petrolConfirm)petrolConfirm.checked=t.bEstimateConfirmed===true;
  const petrolHint=$('#petrolEstimateHint');if(petrolHint){const estimate=estimatePetrolTank(S.set);petrolHint.textContent=`Stima non misurata: ${estimate.levelPct.toFixed(0)}% del serbatoio (${estimate.litres.toFixed(1).replace('.',',')} L), circa ${Math.round(estimate.rangeKm)} km teorici. Confermala per usarla nel piano oppure inserisci i km letti dal cruscotto.`;}
- $('#list').innerHTML=a.map(x=>{const isClosed=stationEtaWindow(x,dep),ageDays=mimitPriceAgeDays(x),stale=ageDays!==null&&(ageDays>7||ageDays===Infinity),expired=priceTooOldForPlanning(x),issue=(x.importIssues||[]).length>0,closure=compactClosures(x.ev);const closureLabel=x.unavailable?' · <span class="er">chiusura da verificare</span>':isClosed?' · <span class="er">chiusura all’arrivo</span>':closure?` · <span class="wa">${esc(closure)}</span>`:'';return `<div class="r route-list-row"><div class="route-station-info"><b>${esc(x.name)}</b><small>${esc(x.ramo)} · km ${esc(x.km)} · ${Math.round(x.d)} km da partenza${closureLabel}${issue?' · <span class="wa">da verificare</span>':''}${expired?' · <span class="er">prezzo MIMIT non usato</span>':''}</small>${prezziBenzinaLinkHtml(x,'pb-link route-pb-link')}</div><div class="pr route-price" data-id="${x.id}">${priceOK(x.gpl)?p3(x.gpl)+(priceEligibleForPlanning(x)&&x.gpl<=av?' <i class="chip">RIF.</i>':''):'<span class="wa">inserisci prezzo</span>'}</div><small class="route-price-age ${expired?'er':stale?'wa':''}">${esc(age(x))}</small></div>`}).join('');
+ $('#list').innerHTML=a.map(x=>{const isClosed=stationEtaWindow(x,dep),ageDays=mimitPriceAgeDays(x),stale=ageDays!==null&&(ageDays>14||ageDays===Infinity),expired=priceTooOldForPlanning(x),issue=(x.importIssues||[]).length>0,closure=compactClosures(x.ev);const closureLabel=x.unavailable?' · <span class="er">chiusura da verificare</span>':isClosed?' · <span class="er">chiusura all’arrivo</span>':closure?` · <span class="wa">${esc(closure)}</span>`:'';return `<div class="r route-list-row"><div class="route-station-info"><b>${esc(x.name)}</b><small>${esc(x.ramo)} · km ${esc(x.km)} · ${Math.round(x.d)} km da partenza${closureLabel}${issue?' · <span class="wa">da verificare</span>':''}${expired?' · <span class="er">prezzo MIMIT non usato</span>':''}</small>${prezziBenzinaLinkHtml(x,'pb-link route-pb-link')}</div><div class="pr route-price" data-id="${x.id}">${priceOK(x.gpl)?p3(x.gpl)+(priceEligibleForPlanning(x)&&x.gpl<=av?' <i class="chip">RIF.</i>':''):'<span class="wa">inserisci prezzo</span>'}</div><small class="route-price-age ${expired?'er':stale?'wa':''}">${esc(age(x))}</small></div>`}).join('');
  const flagged=S.st.filter(x=>((x.importedAt||x.reviewStatus||x.unavailable||x.mimitNeedsReview||priceTooOldForPlanning(x)||(x.importIssues||[]).length)&&((x.importIssues||[]).length||x.reviewStatus||x.unavailable||x.mimitNeedsReview||priceTooOldForPlanning(x)||cloudArray(x.ev).length)));
  const statusHtml=x=>{const source=priceSourceLabel(x),label=x.mimitNeedsReview?'MIMIT DA VERIFICARE · '+source:x.reviewStatus==='confirmed'||x.reviewStatus==='manual'?source:x.reviewStatus==='overwritten'?`SOVRASCRITTO · ${source}`:source;const cls=x.mimitNeedsReview?'status-source':x.reviewStatus==='confirmed'||x.reviewStatus==='manual'?'status-ok':x.reviewStatus==='overwritten'?'status-info':'status-source';return `<span class="price-status ${cls}">${esc(label)}</span>`};
  const flaggedHtml=flagged.map(x=>{const closure=compactClosures(x.ev),issues=conciseIssues(x.importIssues),actions=[];if(priceOK(x.gpl)&&x.priceOwner!=='user')actions.push(`<button type="button" class="confirm-price" data-confirm-station-price="${esc(x.id)}">Conferma prezzo ${p3(x.gpl)} €</button>`);actions.push(`<button type="button" data-edit-station-price="${esc(x.id)}">${priceOK(x.gpl)?'Modifica manualmente':'Inserisci prezzo GPL'}</button>`);actions.push(prezziBenzinaLinkHtml(x));const freshness=priceFreshnessNote(x);return `<div class="issue-box"><div class="issue-head"><b>${esc(x.name)} · ${x.dir==='GN'?'Genova → Napoli':'Napoli → Genova'}</b>${statusHtml(x)}</div><small>${esc(x.ramo)}${hasNum(x.km)?' · km '+esc(x.km):''} · ${priceOK(x.gpl)?'GPL '+p3(x.gpl)+' €/L':'<span class="er">prezzo GPL mancante</span>'}</small>${freshness?`<small class="${priceTooOldForPlanning(x)?'er':'wa'}">${esc(freshness)}</small>`:''}${closure?`<small class="closure-compact">${esc(closure)}</small>`:''}${lastImportedPriceLabel(x)?`<small class="status-info">${esc(lastImportedPriceLabel(x))}</small>`:''}${x.mimitNeedsReview?`<small class="wa">${esc(x.mimitReviewReason||'MIMIT: corrispondenza da verificare.')}</small>`:''}${x.unavailable?'<small class="er">Chiusura totale non interpretabile: verifica manualmente.</small>':''}${issues.length?`<small>${issues.map(esc).join(' · ')}</small>`:''}<div class="issue-actions">${actions.join('')}</div></div>`}).join('');
@@ -1820,6 +1925,8 @@ function render(){
  regView();
 }
 function regView(){
+ const cancelButton=$('#cancelTrip');if(cancelButton)cancelButton.hidden=!isJourneyInProgress();
+ const cancelHint=$('#cancelTripHint');if(cancelHint)cancelHint.hidden=!isJourneyInProgress();
  const L=S.log,sp=L.reduce((s,x)=>s+costOf(x),0),lg=L.filter(x=>x.f==='GPL').reduce((s,x)=>s+x.L,0);
  const t=S.trip,totGPL=L.filter(x=>x.f==='GPL').reduce((a,x)=>a+(+x.L||0),0),totB=L.filter(x=>x.f==='Benzina').reduce((a,x)=>a+(+x.L||0),0),weightedGPL=totGPL>0?L.filter(x=>x.f==='GPL').reduce((a,x)=>a+(+x.L||0)*(+x.p||0),0)/totGPL:null,comparisonSpend=t.initialEstimate?L.filter(x=>(+x.t||0)>=t.initialEstimate.at).reduce((a,x)=>a+costOf(x),0):sp;
  $('#sum').innerHTML=`<table><tr><td>Spesa rifornimenti registrata</td><td><b>${eu(sp)}</b></td></tr><tr><td>Spesa dopo il preventivo iniziale (confronto)</td><td>${eu(comparisonSpend)}</td></tr><tr><td>GPL rifornito</td><td>${totGPL.toFixed(1).replace('.',',')} L</td></tr><tr><td>Benzina rifornita</td><td>${totB.toFixed(1).replace('.',',')} L</td></tr><tr><td>Prezzo medio GPL pagato</td><td>${weightedGPL!==null?p3(weightedGPL)+' €/L':'—'}</td></tr><tr><td>Posizione attuale</td><td>${Math.round(+t.pos||0)} km dal via</td></tr><tr><td>Autonomia GPL stimata</td><td>${Math.round(+t.g||0)} km</td></tr><tr><td>Autonomia benzina stimata</td><td>${Math.round(+t.b||0)} km</td></tr><tr><td>Fattore cruscotto appreso</td><td>${S.set.c.toFixed(2).replace('.',',')}</td></tr></table>`;
@@ -1827,7 +1934,10 @@ function regView(){
  const tripTotal=routeTotal(S.trip.dir),a=dirSt(S.trip.dir).filter(x=>priceOK(x.gpl)),k=tripTotal*S.set.cons/100*(1+S.trip.m);
  if(a.length){const mn=Math.min(...a.map(x=>x.gpl)),av=avg(a);$('#prev').innerHTML=`<b>${eu(k*mn)} – ${eu(k*av)}</b><small>${tripTotal.toFixed(1).replace('.',',')} km a ${S.set.cons} L/100 km con margine ${Math.round(S.trip.m*100)}%, tra l'area con prezzo più basso (${p3(mn)}) e la media delle aree con prezzo. Pedaggio escluso.</small>`}
  else $('#prev').innerHTML='<small>Inserisci o importa almeno un prezzo GPL per ottenere il preventivo.</small>';
- if(S.trips.length)$('#prev').innerHTML+='<table>'+S.trips.slice(-5).reverse().map(x=>`<tr><td>${esc(x.date)} · ${x.dir==='GN'?'Ge→Na':'Na→Ge'}</td><td>${eu(x.actualSpend??x.sp??0)} · ${eu((x.actualSpend??x.sp??0)/Math.max(1,x.odoKm||x.routeKm||routeTotal(x.dir))*100)}/100 km</td></tr>`).join('')+'</table>';
+ const journeyActive=isJourneyInProgress();
+ const history=S.trips.map((x,index)=>({x,index})).reverse();
+ const historyHtml=history.length?history.map(({x,index})=>`<div class="history-trip"><div><b>${esc(x.date||'Viaggio')} · ${x.dir==='GN'?'Genova → Napoli':'Napoli → Genova'}</b><small>${Math.round(x.actualKm??x.routeKm??routeTotal(x.dir))} km · ${eu(x.actualSpend??x.sp??0)} · ${eu((x.actualSpend??x.sp??0)/Math.max(1,x.odoKm||x.routeKm||routeTotal(x.dir))*100)}/100 km</small></div><button type="button" class="delete-trip" data-delete-trip="${index}" ${journeyActive?'disabled title="Chiudi o annulla prima il viaggio attivo"':''}>Elimina</button></div>`).join(''):'<small>Nessun viaggio archiviato.</small>';
+ $('#prev').innerHTML+=`<div class="history-wrap"><b>Storico viaggi (${S.trips.length})</b><small>Eliminare un viaggio azzera tutti i campioni di apprendimento, perché oggi non sono separati per singolo viaggio. Prezzi personali e aree non vengono toccati.</small>${historyHtml}<button type="button" class="delete-trip delete-all-trips" data-delete-all-travel ${journeyActive?'disabled title="Chiudi o annulla prima il viaggio attivo"':''}>Elimina tutto lo storico e l’apprendimento</button>${journeyActive?'<small class="wa">Per cancellare lo storico, prima chiudi o annulla il viaggio in corso.</small>':''}</div>`;
 }
 function tab(n){$$('.tab').forEach(x=>x.hidden=x.id!=='t-'+n);$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===n))}
 let priceEditTarget=null;
@@ -1886,20 +1996,53 @@ function completePending(i){
  let dir=x.dir;if(!dir){const v=prompt('Direzione: scrivi GN per Genova → Napoli oppure NG per Napoli → Genova','GN');if(!v)return;dir=v.trim().toUpperCase();if(!['GN','NG'].includes(dir)){alert('Direzione non valida.');return}}
  let ramo=x.ramo||prompt('Autostrada (es. A1, A11, A12):','A1')||'';ramo=road(ramo);
  let km=hasNum(x.km)?+x.km:num(prompt('Km autostradale (se disponibile):',''));if(!Number.isFinite(km))km=null;
- const d=hasNum(x.d)?+x.d:estimateD(dir,ramo,km);
+ let d=hasNum(x.d)?+x.d:estimateD(dir,ramo,km);
+ if(x.requiresManualProgress&&!hasNum(x.d)){const raw=prompt(`Inserisci i km progressivi dal punto di partenza ${dir==='NG'?'Napoli':'Genova'} fino ad Arno Est. Il km autostradale 330,8 non coincide con i km del viaggio.`,'');if(raw===null)return;d=num(raw);if(!Number.isFinite(d)||d<0||d>routeTotal(dir)){alert(`Progressiva non valida. Inserisci un valore tra 0 e ${routeTotal(dir).toFixed(1).replace('.',',')} km.`);return}}
  if(!Number.isFinite(d)){setManualForm({...x,dir,ramo,km});alert('Completa il campo “Km da partenza” nel modulo per collocare correttamente l’area. Il prezzo può restare vuoto: l’area verrà salvata senza essere proposta come sosta finché non lo inserirai.');return}
  const old=S.st.find(t=>t.dir===dir&&(nk(t.name)===nk(x.name)||(ramo&&road(t.ramo)===ramo&&Number.isFinite(km)&&hasNum(t.km)&&Math.abs(t.km-km)<.6)));
+ if(x.requiresManualProgress){x.routeProgressSource='manual';x.routeProgressConfirmedAt=Date.now()}
  const src=x.src||'importazione',stamp=Date.now(),keepPersonal=x.priceOwner==='user'&&priceOK(x.gpl);
  if(old){
-  old.name=x.name;old.ramo=ramo||old.ramo;old.km=km??old.km;old.d=d;applyWorkbookMetadata(old,src);
+  old.name=x.name;old.ramo=ramo||old.ramo;old.km=km??old.km;old.d=d;if(x.requiresManualProgress){old.routeProgressSource='manual';old.routeProgressConfirmedAt=x.routeProgressConfirmedAt||Date.now()}if(x.pbId)old.pbId=x.pbId;if(x.sourceTag)old.sourceTag=x.sourceTag;delete old.requiresManualProgress;applyWorkbookMetadata(old,src);
   if(keepPersonal){old.gpl=x.gpl;old.ts=Number(x.ts)||Number(x.priceConfirmedAt)||stamp;old.src=x.src||'inserito da te';old.priceOwner='user';old.priceConfirmed=!!x.priceConfirmed;old.priceConfirmedAt=x.priceConfirmedAt||0;old.priceConfirmedSource=x.priceConfirmedSource||'';old.priceManualAt=x.priceManualAt||0;old.priceManualSource=x.priceManualSource||'';old.previousPriceSource=x.previousPriceSource||old.previousPriceSource||'';old.reviewStatus=x.reviewStatus||'confirmed';old.reviewedAt=x.reviewedAt||stamp;old.mimitSkipConfirmed=!!x.mimitSkipConfirmed;recordPriceObservation(old,old.gpl,old.ts,old.priceConfirmed?`confermato da te · ${old.priceConfirmedSource||old.src}`:old.src,'user');}
   else if(priceOK(x.gpl)){const status=applyImportedPrice(old,x.gpl,src,stamp,!!x.forceImport);if(status==='protected')old.importIssues=[...(old.importIssues||[]),'Prezzo importato non applicato: il tuo prezzo personale ha priorità.']}
   if(src==='Autostrade.it'){old.ev=x.ev||[];old.eventNotes=x.eventNotes||[];delete old.serviceNotes;delete old.fuelStation;old.unavailable=!!x.unavailable;delete old.closureNeedsCheck;}
   old.importedAt=stamp;old.importSource=src;old.importIssues=[...new Set([...(old.importIssues||[]).filter(v=>!/prezzo GPL non presente|prezzo GPL da inserire manualmente|chiusura diurna programmata|chiusura area segnalata/i.test(v)),...(x.issues||[])])];
  }else{
-  const created={id:stamp+i,dir,name:x.name,ramo,km,d,gpl:priceOK(x.gpl)?x.gpl:null,ts:priceOK(x.gpl)?(Number(x.ts)||stamp):0,src,priceOwner:keepPersonal?'user':'imported',priceConfirmed:keepPersonal&&!!x.priceConfirmed,priceConfirmedAt:keepPersonal?(x.priceConfirmedAt||0):0,priceConfirmedSource:keepPersonal?(x.priceConfirmedSource||''): '',priceManualAt:keepPersonal?(x.priceManualAt||0):0,priceManualSource:keepPersonal?(x.priceManualSource||''):'',previousPriceSource:keepPersonal?(x.previousPriceSource||''):'',reviewStatus:keepPersonal?(x.reviewStatus||'confirmed'):'',reviewedAt:keepPersonal?(x.reviewedAt||stamp):0,mimitSkipConfirmed:keepPersonal?!!x.mimitSkipConfirmed:false,ev:x.ev||[],eventNotes:x.eventNotes||[],unavailable:!!x.unavailable,importedAt:stamp,importSource:src,importIssues:[...(x.issues||[]),...(!priceOK(x.gpl)?['Prezzo GPL da inserire manualmente.']:[])],priceHistory:Array.isArray(x.priceHistory)?x.priceHistory:[]};applyWorkbookMetadata(created,src);if(priceOK(created.gpl)&&!created.priceHistory.length)recordPriceObservation(created,created.gpl,created.ts,created.priceConfirmed?`confermato da te · ${created.priceConfirmedSource||src}`:src,created.priceOwner);S.st.push(created);
+  const created={id:stamp+i,dir,name:x.name,ramo,km,d,pbId:x.pbId||'',sourceTag:x.sourceTag||'',gpl:priceOK(x.gpl)?x.gpl:null,ts:priceOK(x.gpl)?(Number(x.ts)||stamp):0,src,priceOwner:keepPersonal?'user':'imported',priceConfirmed:keepPersonal&&!!x.priceConfirmed,priceConfirmedAt:keepPersonal?(x.priceConfirmedAt||0):0,priceConfirmedSource:keepPersonal?(x.priceConfirmedSource||''): '',priceManualAt:keepPersonal?(x.priceManualAt||0):0,priceManualSource:keepPersonal?(x.priceManualSource||''):'',previousPriceSource:keepPersonal?(x.previousPriceSource||''):'',reviewStatus:keepPersonal?(x.reviewStatus||'confirmed'):'',reviewedAt:keepPersonal?(x.reviewedAt||stamp):0,mimitSkipConfirmed:keepPersonal?!!x.mimitSkipConfirmed:false,ev:x.ev||[],eventNotes:x.eventNotes||[],unavailable:!!x.unavailable,importedAt:stamp,importSource:src,importIssues:[...(x.issues||[]),...(!priceOK(x.gpl)?['Prezzo GPL da inserire manualmente.']:[])],priceHistory:Array.isArray(x.priceHistory)?x.priceHistory:[]};applyWorkbookMetadata(created,src);if(priceOK(created.gpl)&&!created.priceHistory.length)recordPriceObservation(created,created.gpl,created.ts,created.priceConfirmed?`confermato da te · ${created.priceConfirmedSource||src}`:src,created.priceOwner);S.st.push(created);
  }
  S.ign.splice(i,1);save();invalidatePlan();render();
+}
+
+function ensureArnoEstPending(){
+ const dir='NG',name='Arno Est',km=330.8,pbId='24615',message='Direzione verificata: Napoli → Genova (Est/Nord). Inserisci la progressiva stradale da Napoli prima di aggiungerla al Piano.';
+ const inRouteIndex=S.st.findIndex(x=>nk(x.name)==='arnoest'&&x.dir===dir);
+ const existingPending=S.ign.find(x=>nk(x.name)==='arnoest'&&x.dir===dir);
+ if(inRouteIndex>=0){
+  const current=S.st[inRouteIndex];
+  // Mantieni in Piano soltanto una progressiva esplicitamente confermata dall'utente.
+  if(current.routeProgressSource==='manual'&&hasNum(current.d)){
+   let changed=false;for(const [key,value] of Object.entries({ramo:'A1',km,pbId,sourceTag:'PB'})){if(current[key]!==value){current[key]=value;changed=true}}return changed;
+  }
+  const moved=S.st.splice(inRouteIndex,1)[0];
+  const pending={...moved,dir, name, ramo:'A1', km, d:null, pbId, sourceTag:'PB', requiresManualProgress:true, key:existingPending?.key||pendingAreaKey({name,dir,ramo:'A1',km}), issues:[...new Set([...(moved.issues||[]),message])]};
+  if(existingPending)Object.assign(existingPending,pending);else S.ign.push(pending);
+  return true;
+ }
+ const wrongRouteIndex=S.st.findIndex(x=>nk(x.name)==='arnoest');
+ if(wrongRouteIndex>=0){
+  const moved=S.st.splice(wrongRouteIndex,1)[0];
+  const pending={...moved,dir,name,ramo:'A1',km,d:null,pbId,sourceTag:'PB',requiresManualProgress:true,key:existingPending?.key||pendingAreaKey({name,dir,ramo:'A1',km}),issues:[...new Set([...(moved.issues||[]),message])]};
+  if(existingPending)Object.assign(existingPending,pending);else S.ign.push(pending);
+  return true;
+ }
+ if(existingPending){
+  const before=JSON.stringify([existingPending.dir,existingPending.ramo,existingPending.km,existingPending.pbId,existingPending.sourceTag,existingPending.d,existingPending.requiresManualProgress,existingPending.key,existingPending.issues]);
+  existingPending.dir=dir;existingPending.ramo='A1';existingPending.km=km;existingPending.pbId=pbId;existingPending.sourceTag='PB';existingPending.d=null;existingPending.requiresManualProgress=true;existingPending.key=pendingAreaKey(existingPending);existingPending.issues=[...new Set([...(existingPending.issues||[]),message])];
+  return before!==JSON.stringify([existingPending.dir,existingPending.ramo,existingPending.km,existingPending.pbId,existingPending.sourceTag,existingPending.d,existingPending.requiresManualProgress,existingPending.key,existingPending.issues]);
+ }
+ S.ign.push({id:'pending-arno-est-ng',key:pendingAreaKey({name,dir,ramo:'A1',km}),dir,name,ramo:'A1',km,d:null,gpl:null,ts:0,src:'MIMIT da verificare',priceOwner:'imported',pbId,sourceTag:'PB',requiresManualProgress:true,ev:[],issues:[message]});
+ return true;
 }
 
 function init(){
@@ -1923,6 +2066,8 @@ function init(){
  PLAN_DRAFT_IDS.forEach(id=>{const el=$('#'+id);el.addEventListener('input',()=>markPlanDraft(id));el.addEventListener('change',()=>{markPlanDraft(id);invalidatePlan()})});
  $('#sets').addEventListener('input',e=>{if(e.target.matches('input[data-k]'))e.target.dataset.dirty='1'});
  $('#backupExport')?.addEventListener('click',exportFullBackup);
+ $('#cancelTrip')?.addEventListener('click',cancelActiveTrip);
+ $('#prev')?.addEventListener('click',e=>{const del=e.target.closest('[data-delete-trip]');if(del){deleteArchivedTrip(Number(del.dataset.deleteTrip));return}if(e.target.closest('[data-delete-all-travel]'))deleteAllTripHistory()});
  $('#dataCheck')?.addEventListener('click',runDataIntegrityCheck);
  function updateOfflineNotice(){const note=$('#offlineNotice');if(!note)return;note.hidden=navigator.onLine!==false;if(!note.hidden)note.textContent='OFFLINE · Prezzi e aree già salvati restano consultabili; aggiornamenti MIMIT e sincronizzazione cloud riprenderanno quando torna la connessione.';}
  updateOfflineNotice();window.addEventListener('online',()=>{updateOfflineNotice();updateCloudUI();});window.addEventListener('offline',updateOfflineNotice);
@@ -2000,9 +2145,10 @@ function init(){
   if(drivingMinutes!==null&&elapsedMinutes===null){alert('Per registrare il tempo di guida devi inserire anche il tempo totale trascorso.');return}
   if(drivingMinutes!==null&&drivingMinutes>elapsedMinutes){alert('Il tempo di guida non può superare il tempo totale trascorso.');return}
   const endOdo=optNum($('#endOdo').value),finalG=optNum($('#endG').value),finalB=optNum($('#endB').value),startPos=S.trip.initialEstimate?.startPos??(S.log[0]?.pos||0),summary=summarizeTrip({log:S.log,initialEstimate:S.trip.initialEstimate,endOdo,startOdo:S.trip.startOdo,startPos,endPos:routeTotal(S.trip.dir),dir:S.trip.dir,finalG,finalB,elapsedMinutes,drivingMinutes});
-  summary.dir=S.trip.dir;summary.initialEstimate=S.trip.initialEstimate||null;S.trips.push(summary);S.log=[];S.rd=[];S.trip.pos=0;S.trip.g='';S.trip.b='';S.trip.bAuto=true;S.trip.bEstimateConfirmed=false;S.trip.bLevelPct=Number(S.set.levelB)||50;S.trip.bTankL=Number(S.set.tankB)||50;S.trip.bConsB=Number(S.set.consB)||5.7;S.trip.initialEstimate=null;S.trip.lastPlan=null;S.trip.startOdo=null;$('#endOdo').value='';$('#endG').value='';$('#endB').value='';$('#endElapsed').value='';$('#endDriving').value='';save();invalidatePlan();render()
+  summary.dir=S.trip.dir;summary.initialEstimate=S.trip.initialEstimate||null;summary.id=`trip-${Date.now()}-${S.trip.dir}-${S.trips.length}`;summary.archivedAt=Date.now();S.trips.push(summary);S.log=[];S.rd=[];S.trip.pos=0;S.trip.g='';S.trip.b='';S.trip.bAuto=true;S.trip.bEstimateConfirmed=false;S.trip.bLevelPct=Number(S.set.levelB)||50;S.trip.bTankL=Number(S.set.tankB)||50;S.trip.bConsB=Number(S.set.consB)||5.7;S.trip.initialEstimate=null;S.trip.lastPlan=null;S.trip.startOdo=null;$('#endOdo').value='';$('#endG').value='';$('#endB').value='';$('#endElapsed').value='';$('#endDriving').value='';save();invalidatePlan();render()
  };
  $('#csv').onclick=()=>{const cols=['data','carburante','litri','prezzo_eur_l','totale_eur','dove','contachilometri','pieno','prezzo_riferimento_eur_l','km_percorso_da_ultimo_rifornimento','km_contachilometri_da_ultimo_rifornimento','sosta_prevista','distanza_prevista_km','litri_previsti','autonomia_gpl_prevista_all_arrivo_km','autonomia_gpl_reale_all_arrivo_km','autonomia_benzina_prevista_all_arrivo_km','autonomia_benzina_reale_all_arrivo_km'];const rows=S.log.map(x=>{const c=S.learn.comparisons.find(y=>y.t===x.comparison);return[new Date(x.t).toISOString(),x.f,x.L,x.p,costOf(x),x.w,x.odo??'',x.full?'si':'no',x.quote??'',x.routeDelta??'',x.odometerDelta??'',c?.plannedStation??'',c?.plannedDistance??'',c?.plannedLitres??'',c?.predictedArrivalG??'',c?.actualArrivalG??'',c?.predictedArrivalB??'',c?.actualArrivalB??''].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')});const csv=[cols.join(';'),...rows].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rifornimenti-e-confronto-stime.csv';a.click();URL.revokeObjectURL(a.href)};
  tab('piano');render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});initCloud();
 }
+if(ensureArnoEstPending())persistLocal(false,false);
 init();

@@ -1,6 +1,6 @@
-# GPL Autostrada Sandero · v2.20.4
+# GPL Autostrada Sandero · v2.20.5
 
-La versione 2.20.4 corregge l’impaginazione della lista «Aree e prezzi lungo il percorso» su smartphone: il prezzo resta nella propria colonna e la descrizione MIMIT viene spostata su una riga dedicata a tutta larghezza. La versione 2.20.3 aveva già corretto le schede delle anomalie e i relativi pulsanti. La versione 2.20.2 consolida la sincronizzazione MIMIT, la protezione del piano durante il viaggio, la conferma esplicita della benzina stimata e i controlli offline. Conserva i collegamenti Prezzi Benzina, il report PRE-VIAGGIO, il doppio carburante, il tema azzurro, il backup e la diagnostica.
+La versione 2.20.5 aggiunge la verifica delle date MIMIT, riduce gli avvisi di anzianità non necessari, completa l’associazione direzionale di Arno Est e permette di annullare o cancellare viaggi con reset dell’apprendimento e sincronizzazione delle cancellazioni. La versione 2.20.4 corregge l’impaginazione della lista «Aree e prezzi lungo il percorso» su smartphone: il prezzo resta nella propria colonna e la descrizione MIMIT viene spostata su una riga dedicata a tutta larghezza. La versione 2.20.3 aveva già corretto le schede delle anomalie e i relativi pulsanti. La versione 2.20.2 consolida la sincronizzazione MIMIT, la protezione del piano durante il viaggio, la conferma esplicita della benzina stimata e i controlli offline. Conserva i collegamenti Prezzi Benzina, il report PRE-VIAGGIO, il doppio carburante, il tema azzurro, il backup e la diagnostica.
 
 - Serbatoio benzina configurabile (predefinito 50 L) e livello iniziale predefinito 50%. Se non viene inserita l'autonomia benzina del cruscotto, l'app propone una stima dai litri e dal consumo configurato/appreso; richiede conferma esplicita prima di usarla nel piano.
 - La benzina resta supporto di continuità: la riserva GPL protetta continua a guidare la scelta delle soste. La stima benzina non è una garanzia di autonomia reale.
@@ -15,7 +15,20 @@ La versione 2.20.4 corregge l’impaginazione della lista «Aree e prezzi lungo 
 - La stima benzina (non una lettura reale) richiede conferma prima di essere usata nel piano. Ogni modifica a serbatoio, livello o consumo invalida la conferma.
 - Limite di sicurezza Firestore: ogni documento esportato è controllato prima della scrittura e non supera la soglia prudenziale interna di 850 KB. Il backup JSON completo resta consigliato; lo storico non viene cancellato automaticamente.
 - I test app e i test del parser prezzi sono in job separati: una regressione dell’interfaccia non blocca la pubblicazione del listino.
-- Verifica tecnica del rilascio: **61 test automatici superati**, controlli `node --check` su app, parser, service worker e modulo di normalizzazione; test di regressione per MIMIT, piano, benzina, cloud e fallback offline. La prova finale su telefono reale resta necessaria dopo la pubblicazione.
+- Verifica tecnica del rilascio: **72 test automatici superati**, controlli `node --check` su app, parser, service worker e modulo di normalizzazione; test di regressione per MIMIT, piano, benzina, cloud e fallback offline. La prova finale su telefono reale resta necessaria dopo la pubblicazione.
+
+## v2.20.5 — verifiche prezzi e gestione viaggi
+
+- **Snapshot MIMIT:** indica la data alle 08:00 cui si riferiscono i prezzi. Il timestamp “File elaborato” indica soltanto quando il JSON è stato generato. Sono due momenti distinti; il dato MIMIT non equivale a una lettura in tempo reale del display della pompa.
+- **Anzianità:** fino a 14 giorni non viene mostrato un avviso automatico; da 15 a 30 giorni compare una nota di verifica; oltre 30 giorni i prezzi automatici sono esclusi da BEST e Piano. I prezzi personali protetti mantengono priorità.
+- **Segnalazioni:** un abbinamento MIMIT riuscito rimuove le vecchie note generiche di mancata corrispondenza/prezzo mancante; le differenze reali con un prezzo personale restano visibili.
+- **Arno Est:** aggiunta come area da completare sulla tratta Napoli → Genova, con link Prezzi Benzina ID 24615 e km autostradale A1 330,8. La progressiva di percorso non viene dedotta dal km autostradale: viene richiesta all’utente prima di inserirla nel piano. Una progressiva precedente non confermata viene rimossa dal percorso.
+- **Viaggio attivo:** il comando “Annulla viaggio e riparti da zero” chiude la sessione senza creare uno storico e azzera i dati raccolti nel viaggio e i campioni automatici non separabili per singolo viaggio; conserva prezzi manuali, aree, viaggi archiviati e override manuali.
+- **Storico:** ogni viaggio archiviato ha il comando “Elimina”. È disponibile anche “Elimina tutto lo storico e l’apprendimento”. Prima dell’eliminazione viene spiegato che l’apprendimento è globale e viene azzerato per intero, non soltanto per il viaggio selezionato. Le cancellazioni sono propagate a Firebase con marcatori anti-ripristino.
+- Gli ID dei viaggi precedenti sono migrati a identificativi deterministici. Il merge cloud filtra log, campioni e viaggi cancellati anche quando i marcatori di reset coincidono tra dispositivi.
+- Workflow app-validation aggiornato per includere test di layout, prezzi, storico e cloud; il job MIMIT continua ad eseguire separatamente i test del parser.
+- Verifica locale: **72 test automatici superati**. La sincronizzazione Firebase reale e la prova finale su telefono devono essere controllate dopo la pubblicazione.
+
 
 ## v2.20.4 — Correzione lista aree smartphone
 

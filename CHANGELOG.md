@@ -1,4 +1,19 @@
-# CHANGELOG — GPL Autostrada Sandero
+# CHANGELOG
+
+## v2.20.5 — verifica prezzi, aree e cancellazione viaggi (14 dicembre 2026)
+- Chiarita nell’interfaccia la differenza tra **snapshot MIMIT** (fotografia dei prezzi in vigore alle 08:00 della data di estrazione) e **file elaborato** (data/ora in cui l’archivio è stato generato). Il timestamp di generazione non viene più presentato come se fosse la data dei prezzi.
+- Ridotto il rumore degli avvisi di anzianità: una comunicazione MIMIT fino a 14 giorni non genera un richiamo automatico; tra 15 e 30 giorni appare un avviso informativo; oltre 30 giorni il prezzo automatico resta escluso da BEST e Piano. I prezzi personali protetti restano utilizzabili.
+- Corretto il caso dei prezzi coincidenti con MIMIT/PB che risultavano ancora “da verificare” dopo un abbinamento riuscito; le segnalazioni risolte vengono rimosse, senza cancellare differenze reali sui prezzi personali.
+- Confermate le direzioni: San Nicola Est e Arno Est sulla tratta Napoli → Genova; San Nicola Ovest e Arno Ovest sulla tratta Genova → Napoli. Arno Est è aggiunta alle aree da completare con ID Prezzi Benzina 24615 e km autostradale A1 330,8; non viene inventata la progressiva da Napoli, che va confermata manualmente.
+- Aggiunto **Annulla viaggio e riparti da zero**: elimina la sessione attiva senza archiviarla e azzera i campioni automatici non attribuibili con certezza a un singolo viaggio, conservando i viaggi archiviati, i prezzi manuali, le aree e gli override manuali.
+- Aggiunta l’eliminazione del singolo viaggio dallo Storico e il comando per eliminare tutto lo storico. L’operazione dichiara che l’apprendimento automatico globale viene azzerato perché oggi i campioni non sono separati per viaggio; i dati personali non correlati restano.
+- Aggiunti tombstone e timestamp di reset nella sincronizzazione Firebase: le cancellazioni di viaggi, log e apprendimento non vengono ripristinate da copie cloud più vecchie. Gli ID dei viaggi legacy sono deterministici anche in caso di riordino dello storico; le cancellazioni conservano sia l’ID precedente sia la chiave canonica, impedendo il ripristino di vecchie copie cloud.
+- Migliorata la migrazione di Arno Est: un’eventuale progressiva non confermata viene spostata tra le aree da completare; l’area entra nel Piano solo dopo inserimento esplicito dei km progressivi dal punto di partenza.
+- Aggiunti test di regressione per cancellazione, annullamento, sincronizzazione Firebase, migrazione Arno Est, snapshot e anzianità dei prezzi.
+- Aggiornata la cache Service Worker a `gpl-v2-20-5`. `firebase-config.js` e `firestore.rules` sono inclusi come copie invariate; `prezzi.json` è escluso dal pacchetto e non viene modificato.
+- Verifica locale: **72/72 test automatici superati**; `node --check` su `app.js`, parser MIMIT e service worker.
+
+## Versioni precedenti
 
 ## v2.20.4 — Correzione colonna MIMIT nella lista aree (11 dicembre 2026)
 - Corretta la causa del collasso della colonna nome nell'elenco «Aree e prezzi lungo il percorso»: il testo esteso MIMIT non è più contenuto nella colonna del prezzo.
