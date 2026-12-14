@@ -25,8 +25,8 @@ test('i pulsanti delle aree possono andare a capo mantenendo dimensioni leggibil
 test('la versione mobile aggiorna cache e versione applicazione', () => {
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.match(app, /APP_VERSION='2\.20\.6'/);
-  assert.match(sw, /gpl-v2-20-6/);
+  assert.match(app, /APP_VERSION='2\.20\.7'/);
+  assert.match(sw, /gpl-v2-20-7/);
 });
 
 

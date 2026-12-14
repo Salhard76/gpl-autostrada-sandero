@@ -346,6 +346,35 @@ nav button{font-size:11px}
 .cancel-trip{margin-top:10px;width:100%}
 .delete-all-trips{width:100%;margin-top:6px}
 
+
+/* Evidenziazione BEST nella scheda Piano: visiva, senza cambiare la raccomandazione. */
+.route-list-row.route-best{
+ background:#e7f5ec;
+ border:1px solid #9bcbae;
+ border-left:4px solid #13835b;
+ border-radius:10px;
+ padding:8px 9px;
+ margin:7px 0;
+ box-shadow:inset 0 0 0 1px rgba(19,131,91,.05);
+}
+.route-list-row.route-best .route-price{color:#08724e;font-weight:850}
+.route-best-badge{
+ display:inline-block;
+ margin:3px 0 2px 6px;
+ padding:2px 6px;
+ border-radius:5px;
+ background:#13835b;
+ color:#fff;
+ font-size:9px;
+ line-height:1.35;
+ font-weight:850;
+ vertical-align:middle;
+}
+@media(prefers-color-scheme:dark){
+ .route-list-row.route-best{background:#19362c;border-color:#397e5b;border-left-color:#42c98b}
+ .route-list-row.route-best .route-price{color:#8ce0b5}
+ .route-best-badge{background:#176c4c;color:#f4fff8}
+}
 </style>
 </head>
 <body>
@@ -355,7 +384,7 @@ nav button{font-size:11px}
    <img class="brand-icon" src="icon-192.png" alt="">
    <div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div>
   </div>
-  <div class="head-actions"><small class="app-version" id="appVersion">v2.20.6</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
+  <div class="head-actions"><small class="app-version" id="appVersion">v2.20.7</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
  </div>
 </header>
 <dialog id="infoDialog" class="info-dialog" aria-labelledby="infoTitle">

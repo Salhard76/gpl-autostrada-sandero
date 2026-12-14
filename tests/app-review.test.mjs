@@ -92,13 +92,57 @@ test('la normalizzazione MIMIT condivisa gestisce alias e prefissi area', () => 
 
 test('chiusure con stessa fascia oraria vengono raggruppate in forma compatta', () => {
   const ctx = context();
-  vm.runInContext(section('function compactClosures(events)', 'function conciseIssues'), ctx);
+  vm.runInContext(section('const CLOSURE_NOTICE_HOURS=', 'function conciseIssues'), ctx);
   const result = ctx.compactClosures([
     [21, 0, 6, 0, '2026-12-10', '2026-12-11'],
     [21, 0, 6, 0, '2026-12-14', '2026-12-15'],
     [9, 30, 12, 0, '2026-12-16', '2026-12-16']
   ]);
   assert.equal(result, 'Chius. 10–11, 14–15/12 · 21–06 | 16/12 · 09:30–12');
+});
+
+test('chiusure e indisponibilità sono visibili solo nella finestra di 48 ore dall’aggiornamento', () => {
+  const ctx = context();
+  vm.runInContext(section('const CLOSURE_NOTICE_HOURS=', 'function conciseIssues'), ctx);
+  const updatedAt = new Date('2026-12-14T10:00:00').getTime();
+  const station = {
+    closureUpdatedAt: updatedAt,
+    unavailable: false,
+    ev: [
+      [21, 0, 6, 0, '2026-12-14', '2026-12-15'], // inizia entro 48 ore
+      [9, 0, 12, 0, '2026-12-16', '2026-12-16'], // entro 48 ore
+      [11, 0, 14, 0, '2026-12-16', '2026-12-16'], // oltre 48 ore
+      [21, 0, 6, 0, '2026-12-13', '2026-12-14']  // già terminata
+    ]
+  };
+  const now = new Date('2026-12-14T11:00:00').getTime();
+  const visible = ctx.relevantClosureEvents(station, now);
+  assert.equal(visible.length, 2);
+  assert.equal(ctx.stationHasRecentClosureInfo(station, now), true);
+  assert.match(ctx.compactClosures(station, now), /14–15/);
+  assert.doesNotMatch(ctx.compactClosures(station, now), /11–14/);
+  assert.equal(ctx.relevantClosureEvents(station, updatedAt + 49 * 3600000).length, 0);
+  assert.equal(ctx.stationHasRecentClosureInfo({ ...station, closureUpdatedAt: updatedAt - 49 * 3600000 }, now), false);
+  assert.equal(ctx.hasRecentUnparsedClosure({ closureUpdatedAt: updatedAt, unavailable: true }, now), true);
+  assert.equal(ctx.hasRecentUnparsedClosure({ closureUpdatedAt: updatedAt - 49 * 3600000, unavailable: true }, now), false);
+  assert.equal(ctx.stationHasRecentClosureInfo({ importedAt: updatedAt, importSource: 'MIMIT Osservaprezzi', unavailable: true, ev: station.ev }, now), false, 'un aggiornamento prezzi non deve rinfrescare le chiusure');
+  assert.equal(ctx.stationHasRecentClosureInfo({ importedAt: updatedAt, importSource: 'Autostrade.it', unavailable: true, ev: station.ev }, now), true, 'solo un aggiornamento Autostrade può rinfrescare le chiusure legacy');
+});
+
+test('la finestra chiusure di 48 ore viene aggiornata quando si importa Autostrade', () => {
+  assert.match(app, /station\.closureUpdatedAt=stamp/);
+  assert.match(app, /old\.closureUpdatedAt=stamp/);
+  assert.match(app, /closureUpdatedAt:src==='Autostrade\.it'\?stamp:0/);
+  assert.match(app, /'closureUpdatedAt'/);
+});
+
+test('BEST dinamiche hanno un fondo dedicato nella scheda Piano', () => {
+  assert.match(app, /bestIds=new Set\(summaryForDirection\(t\.dir\)\.bestSelected/);
+  assert.match(app, /route-list-row\$\{isBest\?' route-best':''\}/);
+  assert.match(app, /BEST · PREZZO MINIMO/);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /\.route-list-row\.route-best\s*\{/);
+  assert.match(html, /\.route-best-badge/);
 });
 
 test('un prezzo personale uguale resta protetto senza richiesta di sovrascrittura', () => {
@@ -363,9 +407,13 @@ test('la classifica economica del report evidenzia i primi due prezzi validi, in
   assert.equal(ranks.has('0.699'), false);
 });
 
-test('il report PRE-VIAGGIO non usa la stima benzina senza conferma', () => {
-  const reportBlock = section('function printPreTripReport()', 'function renderSummary');
-  assert.match(reportBlock, /petrolEstimateNeedsConfirmation/);
+test('il report PRE-VIAGGIO resta disponibile senza conferma serbatoio e senza autonomia GPL', () => {
+  const reportBlock = section('function printPreTripReport()', 'function cheapestPriceRanks(rows){');
+  assert.doesNotMatch(reportBlock, /petrolEstimateNeedsConfirmation/);
+  assert.match(reportBlock, /const g=optNum\(.*hasG=/);
+  assert.match(reportBlock, /if\(!hasG\)/);
+  assert.match(reportBlock, /REPORT INFORMATIVO/);
+  assert.match(reportBlock, /window\.print\(\)/);
 });
 
 test('il report pre-viaggio non introduce data, ora o budget e mantiene il confronto Excel su 50 L', () => {
@@ -544,7 +592,7 @@ test('il tema azzurro chiaro è coerente tra pagina, manifest e versione service
   assert.match(html, /fuel-petrol-label/);
   assert.equal(manifest.background_color, '#eaf5fb');
   assert.equal(manifest.theme_color, '#dff2fc');
-  assert.match(sw, /gpl-v2-20-6/);
+  assert.match(sw, /gpl-v2-20-7/);
 });
 
 test('il pianificatore può usare la benzina come ponte verso una pompa GPL oltre la finestra GPL prudenziale', () => {
@@ -560,6 +608,7 @@ test('il pianificatore può usare la benzina come ponte verso una pompa GPL oltr
     avg: items => items.length ? items.reduce((sum, item) => sum + Number(item.gpl || 0), 0) / items.length : 0
   });
   vm.runInContext('const STEP=.5;', ctx);
+  vm.runInContext(section('const CLOSURE_NOTICE_HOURS=', 'function conciseIssues'), ctx);
   vm.runInContext(section('function plan(o){', 'function median(values)'), ctx);
   const plan = ctx.plan({ dir: 'GN', pos: 0, g: 100, b: 500, m: 0.2, dep: 0 });
   assert.equal(plan.impossible, undefined);
@@ -629,6 +678,7 @@ test('Aree da verificare ignora stati personali e importazioni ormai coincidenti
     priceTooOldForPlanning: () => false,
     lastImportedPriceLabel: station => station.lastImported && !station.lastImported.same ? 'differenza' : ''
   });
+  vm.runInContext(section('const CLOSURE_NOTICE_HOURS=', 'function conciseIssues'), ctx);
   vm.runInContext(section('function actionableImportIssues(', 'function mimitSnapshotAgeDays'), ctx);
   const samePersonal = { priceOwner: 'user', reviewStatus: 'manual', gpl: 0.989, ev: [], importIssues: ['Prezzo importato 0,989 €/L non applicato perché il tuo prezzo personale ha priorità.'], lastImported: { gpl: 0.989, same: true } };
   assert.equal(ctx.stationNeedsAttention ? ctx.stationNeedsAttention(samePersonal) : vm.runInContext('stationNeedsAttention(s)', Object.assign(ctx, { s: samePersonal })), false);
@@ -638,7 +688,7 @@ test('Aree da verificare ignora stati personali e importazioni ormai coincidenti
   const protectedDifference = { priceOwner: 'user', gpl: 0.948, ev: [], importIssues: ['Prezzo importato 0,959 €/L non applicato perché il tuo prezzo personale ha priorità.'], lastImported: { same: false, gpl: 0.959 } };
   assert.equal(ctx.actionableImportIssues(protectedDifference).length, 1);
   assert.equal(ctx.stationNeedsAttention ? ctx.stationNeedsAttention(protectedDifference) : true, true);
-  const closure = { priceOwner: 'user', gpl: 0.899, ev: [[21, 0, 6, 0, '2026-12-17', '2026-12-18']], importIssues: ['CHIUSURA DIURNA PROGRAMMATA: 17/12/2026 21:00 - 18/12/2026 06:00'] };
+  const closure = { priceOwner: 'user', gpl: 0.899, closureUpdatedAt: Date.now(), ev: [[21, 0, 6, 0, '2026-12-15', '2026-12-16']], importIssues: ['CHIUSURA DIURNA PROGRAMMATA: 17/12/2026 21:00 - 18/12/2026 06:00'] };
   assert.equal(ctx.actionableImportIssues(closure).length, 0);
   assert.equal(ctx.stationHasPriceIssue(closure), false);
   assert.equal(ctx.stationNeedsAttention(closure), true);

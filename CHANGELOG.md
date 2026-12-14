@@ -1,4 +1,12 @@
 # CHANGELOG
+## v2.20.7 — chiusure entro 48 ore, BEST evidenziate e report informativo sempre stampabile (14 dicembre 2026)
+
+- Le chiusure/indisponibilità Autostrade vengono mostrate e considerate dal Piano solo se aggiornate da non oltre 48 ore (un aggiornamento MIMIT/PB non rinnova la data delle chiusure) e se l'evento è in corso o ricade entro le 48 ore successive all'aggiornamento. Gli avvisi senza orario restano visibili per la stessa finestra temporale.
+- La scheda Piano evidenzia con fondo verde tenue e badge le aree BEST (prezzo minimo dinamico della direzione selezionata); l'evidenziazione è soltanto visiva e non modifica il consiglio di sosta.
+- Il report PRE-VIAGGIO può essere aperto e stampato anche senza conferma della stima benzina e senza autonomia GPL inserita. In assenza dei km GPL diventa un report informativo delle aree, progressivi, distanze e prezzi; non inventa consigli di sosta.
+- Aggiunti test di regressione per finestra chiusure 48h, evidenziazione BEST e report senza dati serbatoio/autonomia.
+- Cache Service Worker aggiornata a `gpl-v2-20-7`. Firebase e regole Firestore invariati; `prezzi.json` escluso.
+
 
 ## v2.20.6 — progressive automatiche Arno e segnalazioni pertinenti (14 dicembre 2026)
 - Inserite Arno Ovest (A1 km 321,5) nella tratta Genova → Napoli a 261,1 km dalla partenza e Arno Est (A1 km 330,8) nella tratta Napoli → Genova a 431,2 km dalla partenza. Le progressive sono derivate dagli ancoraggi già calibrati di Badia Al Pino Ovest/Est e dalla differenza dei km autostradali sulla stessa carreggiata.

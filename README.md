@@ -1,4 +1,12 @@
-# GPL Autostrada Sandero · v2.20.6
+# GPL Autostrada Sandero · v2.20.7
+
+La versione 2.20.7 limita la visualizzazione e l'effetto sul Piano delle chiusure/indisponibilità di Autostrade a una finestra di 48 ore dall'ultimo aggiornamento della lista Autostrade (un aggiornamento prezzi MIMIT/PB non rinnova tale finestra); evidenzia visivamente le aree BEST nella tratta selezionata; rende il report PRE-VIAGGIO consultabile e stampabile anche quando non sono state confermate le impostazioni del serbatoio o non è stata inserita l'autonomia GPL. Senza autonomia GPL il report mostra le tabelle informative di entrambe le tratte e non calcola soste.
+
+## v2.20.7 — chiusure 48h, BEST evidenziate, report informativo
+
+- Chiusure e indisponibilità valide solo entro 48 ore dall'aggiornamento Autostrade; dati più vecchi o eventi successivi alla finestra non vengono mostrati né usati per escludere l'area.
+- Aree BEST evidenziate nella scheda Piano con fondo differente e badge.
+- Report PRE-VIAGGIO sempre consultabile/stampabile; con autonomie mancanti mostra comunque le due tabelle tratte senza simulare consigli di sosta.
 
 La versione 2.20.6 posiziona automaticamente Arno Ovest (261,1 km da Genova) e Arno Est (431,2 km da Napoli), elimina le false segnalazioni dovute al solo stato “INSERITO/CONFERMATO DA TE” e rende esplicito il motivo di ogni elemento mostrato in “Aree da verificare”. La migrazione conserva prezzi personali e cronologia, rimuove i duplicati pendenti e viene applicata anche durante la fusione Firebase. La versione 2.20.5 aggiunge la verifica delle date MIMIT, riduce gli avvisi di anzianità non necessari e permette di annullare o cancellare viaggi con reset dell’apprendimento e sincronizzazione delle cancellazioni. La versione 2.20.4 corregge l’impaginazione della lista «Aree e prezzi lungo il percorso» su smartphone: il prezzo resta nella propria colonna e la descrizione MIMIT viene spostata su una riga dedicata a tutta larghezza. La versione 2.20.3 aveva già corretto le schede delle anomalie e i relativi pulsanti. La versione 2.20.2 consolida la sincronizzazione MIMIT, la protezione del piano durante il viaggio, la conferma esplicita della benzina stimata e i controlli offline. Conserva i collegamenti Prezzi Benzina, il report PRE-VIAGGIO, il doppio carburante, il tema azzurro, il backup e la diagnostica.
 
@@ -15,7 +23,7 @@ La versione 2.20.6 posiziona automaticamente Arno Ovest (261,1 km da Genova) e A
 - La stima benzina (non una lettura reale) richiede conferma prima di essere usata nel piano. Ogni modifica a serbatoio, livello o consumo invalida la conferma.
 - Limite di sicurezza Firestore: ogni documento esportato è controllato prima della scrittura e non supera la soglia prudenziale interna di 850 KB. Il backup JSON completo resta consigliato; lo storico non viene cancellato automaticamente.
 - I test app e i test del parser prezzi sono in job separati: una regressione dell’interfaccia non blocca la pubblicazione del listino.
-- Verifica tecnica del rilascio: **75 test automatici superati**, controlli `node --check` su app, parser, service worker e modulo di normalizzazione; test di regressione per MIMIT, piano, benzina, cloud e fallback offline. La prova finale su telefono reale resta necessaria dopo la pubblicazione.
+- Verifica tecnica del rilascio: **75 test automatici superati nella v2.20.6**, controlli `node --check` su app, parser, service worker e modulo di normalizzazione; test di regressione per MIMIT, piano, benzina, cloud e fallback offline. La prova finale su telefono reale resta necessaria dopo la pubblicazione.
 
 ## v2.20.6 — progressive automatiche Arno e segnalazioni pertinenti
 
@@ -43,7 +51,7 @@ Arno Ovest ed Est sono posizionate automaticamente sulle rispettive tratte, con 
 - **Storico:** ogni viaggio archiviato ha il comando “Elimina”. È disponibile anche “Elimina tutto lo storico e l’apprendimento”. Prima dell’eliminazione viene spiegato che l’apprendimento è globale e viene azzerato per intero, non soltanto per il viaggio selezionato. Le cancellazioni sono propagate a Firebase con marcatori anti-ripristino.
 - Gli ID dei viaggi precedenti sono migrati a identificativi deterministici. Il merge cloud filtra log, campioni e viaggi cancellati anche quando i marcatori di reset coincidono tra dispositivi.
 - Workflow app-validation aggiornato per includere test di layout, prezzi, storico e cloud; il job MIMIT continua ad eseguire separatamente i test del parser.
-- Verifica locale: **75 test automatici superati**. La sincronizzazione Firebase reale e la prova finale su telefono devono essere controllate dopo la pubblicazione.
+- Verifica locale: **75 test automatici superati nella v2.20.6**. La sincronizzazione Firebase reale e la prova finale su telefono devono essere controllate dopo la pubblicazione.
 
 
 ## v2.20.4 — Correzione lista aree smartphone
