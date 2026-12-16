@@ -592,7 +592,9 @@ test('il tema azzurro chiaro è coerente tra pagina, manifest e versione service
   assert.match(html, /fuel-petrol-label/);
   assert.equal(manifest.background_color, '#eaf5fb');
   assert.equal(manifest.theme_color, '#dff2fc');
-  assert.match(sw, /gpl-v2-20-7/);
+  const version = app.match(/APP_VERSION='([^']+)'/)?.[1];
+  assert.ok(version);
+  assert.match(sw, new RegExp(`gpl-v${version.replaceAll('.', '-')}`));
 });
 
 test('il pianificatore può usare la benzina come ponte verso una pompa GPL oltre la finestra GPL prudenziale', () => {
@@ -688,7 +690,10 @@ test('Aree da verificare ignora stati personali e importazioni ormai coincidenti
   const protectedDifference = { priceOwner: 'user', gpl: 0.948, ev: [], importIssues: ['Prezzo importato 0,959 €/L non applicato perché il tuo prezzo personale ha priorità.'], lastImported: { same: false, gpl: 0.959 } };
   assert.equal(ctx.actionableImportIssues(protectedDifference).length, 1);
   assert.equal(ctx.stationNeedsAttention ? ctx.stationNeedsAttention(protectedDifference) : true, true);
-  const closure = { priceOwner: 'user', gpl: 0.899, closureUpdatedAt: Date.now(), ev: [[21, 0, 6, 0, '2026-12-15', '2026-12-16']], importIssues: ['CHIUSURA DIURNA PROGRAMMATA: 17/12/2026 21:00 - 18/12/2026 06:00'] };
+  const closureStart = new Date(Date.now() + 60 * 60 * 1000);
+  const closureEnd = new Date(closureStart.getTime() + 12 * 60 * 60 * 1000);
+  const localDay = value => `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
+  const closure = { priceOwner: 'user', gpl: 0.899, closureUpdatedAt: Date.now(), ev: [[21, 0, 6, 0, localDay(closureStart), localDay(closureEnd)]], importIssues: ['CHIUSURA DIURNA PROGRAMMATA: chiusura futura di prova'] };
   assert.equal(ctx.actionableImportIssues(closure).length, 0);
   assert.equal(ctx.stationHasPriceIssue(closure), false);
   assert.equal(ctx.stationNeedsAttention(closure), true);

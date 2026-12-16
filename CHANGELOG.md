@@ -1,4 +1,21 @@
 # CHANGELOG
+
+## v2.20.8 — questionario viaggio differito, recuperabile e modificabile (16 dicembre 2026)
+
+- Il questionario viene compilato dallo Storico anche dopo la chiusura del viaggio; i dati inseriti sono salvati progressivamente in locale e sincronizzati con Firebase quando chiudi la schermata e ripristinati se la schermata viene chiusa per errore.
+- Una bozza non aggiorna l'apprendimento: soltanto il salvataggio esplicito del questionario aggiorna i dati del viaggio, senza creare un nuovo viaggio o duplicare il campione.
+- Aggiunta la modifica successiva di clima, occupanti, bagagli, numero/tempo delle soste, orari effettivi, durata prevista Waze/Google Maps e cause di ritardo.
+- Migliorata la valutazione del ritardo: confronto tra tempo di marcia reale (durata meno soste) e previsione del navigatore; per tratte lunghe resta il controllo porta-a-porta di 8 ore.
+- La selezione “Nessun imprevisto / previsione non realistica” è esclusiva rispetto alle altre cause.
+- La compilazione successiva conserva un tempo di guida già inserito al termine del viaggio se non viene specificata la durata delle soste; quando le soste sono note, ricalcola il tempo di marcia.
+- Le icone funzionali sono presenti nelle schede principali per rendere più immediata la navigazione.
+- L’apprendimento descrittivo distingue climatizzatore (acceso/spento/parziale), fasce di occupanti (1–2, 3, 4–5), bagagli (leggeri/normali/pieni), numero di soste e durata complessiva delle soste, senza modificare automaticamente i consumi di riferimento.
+- Nel riepilogo vengono conteggiati anche i viaggi oltre previsione e le cause di ritardo indicate dall’utente; le cause sono statistiche dichiarative e non vengono trattate come diagnosi o prova automatica di causalità.
+- La bozza resta marcata come non salvata in caso di errore di scrittura locale, così l’utente può ritentare senza perdere i campi già presenti in memoria.
+- Verifica locale: **95 test automatici superati**; sintassi JavaScript, parsing HTML/CSS e workflow YAML controllati.
+- Migliorato il merge cloud: le bozze più recenti sono riconosciute tramite `surveyDraftUpdatedAt`.
+- Nessuna modifica a Firebase, regole Firestore, listini o prezzi manuali; `prezzi.json` escluso dal pacchetto.
+
 ## v2.20.7 — chiusure entro 48 ore, BEST evidenziate e report informativo sempre stampabile (14 dicembre 2026)
 
 - Le chiusure/indisponibilità Autostrade vengono mostrate e considerate dal Piano solo se aggiornate da non oltre 48 ore (un aggiornamento MIMIT/PB non rinnova la data delle chiusure) e se l'evento è in corso o ricade entro le 48 ore successive all'aggiornamento. Gli avvisi senza orario restano visibili per la stessa finestra temporale.

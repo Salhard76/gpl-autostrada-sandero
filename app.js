@@ -1,6 +1,6 @@
 
 'use strict';
-const APP_VERSION='2.20.7';
+const APP_VERSION='2.20.8';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
 const ROUTE_TOTAL={GN:702.6,NG:710.7};
 const routeTotal=dir=>ROUTE_TOTAL[dir]??ROUTE_TOTAL.GN;
@@ -1225,6 +1225,79 @@ function parseDuration(value){
  return Number(match[1])*60+Number(match[2]);
 }
 
+function dateTimeLocalValueFromMs(value){
+ const ms=Number(value);if(!Number.isFinite(ms)||ms<=0)return '';
+ const date=new Date(ms);return localDateTimeValue(date);
+}
+function parseLocalDateTime(value){
+ const raw=String(value??'').trim();if(!raw)return null;
+ const ms=new Date(raw).getTime();return Number.isFinite(ms)?ms:NaN;
+}
+function tripExpectedDriveMinutes(trip,settings=S.set){
+ const hasSurveyExpected=trip?.survey&&Object.prototype.hasOwnProperty.call(trip.survey,'expectedDriveMinutes');
+ const explicit=Number(hasSurveyExpected?trip.survey.expectedDriveMinutes:trip?.expectedDriveMinutes);
+ if(Number.isFinite(explicit)&&explicit>=60&&explicit<=24*60)return{minutes:Math.round(explicit),source:'Waze / Google Maps',explicit:true};
+ const estimateSpeed=Number(trip?.initialEstimate?.averageSpeedKmh||trip?.averageSpeedKmh||settings?.v||DEF.v);
+ const speed=Number.isFinite(estimateSpeed)?Math.min(130,Math.max(30,estimateSpeed)):DEF.v;
+ const km=Number(trip?.actualKm??trip?.odoKm??trip?.routeKm??routeTotal(trip?.dir));
+ if(!Number.isFinite(km)||km<=0)return{minutes:null,source:'stima interna',explicit:false};
+ return{minutes:Math.round(km/speed*60),source:'stima interna',explicit:false};
+}
+function assessTripDelay(trip,survey={},settings=S.set){
+ const departureValue=Object.prototype.hasOwnProperty.call(survey,'departureAt')?survey.departureAt:trip?.departureAt;
+ const arrivalValue=Object.prototype.hasOwnProperty.call(survey,'arrivalAt')?survey.arrivalAt:trip?.arrivalAt;
+ const departure=Number(departureValue)||null,arrival=Number(arrivalValue)||null;
+ const elapsed=departure&&arrival&&arrival>departure?Math.round((arrival-departure)/60000):Number(trip?.elapsedMinutes)||null;
+ if(!Number.isFinite(elapsed)||elapsed<=0)return{known:false,delayed:false,elapsedMinutes:null,expectedDriveMinutes:null,actualDriveMinutes:null,thresholdMinutes:null,overMinutes:null,source:'non disponibile'};
+ const expected=tripExpectedDriveMinutes({...trip,survey},settings);
+ const stops=survey.stopMinutes!==null&&survey.stopMinutes!==undefined&&survey.stopMinutes!==''&&Number.isFinite(Number(survey.stopMinutes))?Math.max(0,Number(survey.stopMinutes)):null;
+ const actualDrive=stops!==null?Math.max(0,elapsed-stops):null;
+ const threshold=Math.max(45,Math.round((expected.minutes||0)*.12));
+ const over=actualDrive!==null&&expected.minutes!==null?actualDrive-expected.minutes:null;
+ // Per le tratte lunghe (>500 km), un porta-a-porta di almeno 8 ore merita comunque
+ // una verifica statistica, anche quando manca una previsione Waze/Maps.
+ const longRouteReview=Number(trip?.actualKm??trip?.odoKm??trip?.routeKm??0)>=500&&elapsed>=480;
+ const delayed=(over!==null&&over>=threshold)||longRouteReview;
+ return{known:true,delayed,elapsedMinutes:elapsed,expectedDriveMinutes:expected.minutes,actualDriveMinutes:actualDrive,thresholdMinutes:threshold,overMinutes:over,source:expected.source,longRouteReview};
+}
+function tripConditionInsights(trips=S.trips){
+ const rows=(Array.isArray(trips)?trips:[]).filter(t=>t?.survey&&Number.isFinite(Number(t.gplConsumption))&&Number(t.gplConsumption)>0&&Number(t.gplConsumption)<25);
+ const groups=[];
+ for(const [key,label,filter] of [
+  ['clima-si','Climatizzatore acceso',t=>t.survey.climate==='yes'],
+  ['clima-no','Climatizzatore spento',t=>t.survey.climate==='no'],
+  ['clima-parziale','Climatizzatore usato in parte',t=>t.survey.climate==='partial'],
+  ['1-2','1–2 occupanti',t=>Number(t.survey.occupants)>=1&&Number(t.survey.occupants)<=2],
+  ['3','3 occupanti',t=>Number(t.survey.occupants)===3],
+  ['4plus','4–5 occupanti',t=>Number(t.survey.occupants)>=4],
+  ['bagagli-leggeri','Bagagli leggeri',t=>t.survey.luggage==='light'],
+  ['bagagli-normali','Bagagli normali',t=>t.survey.luggage==='normal'],
+  ['bagagli-pieni','Bagagliaio pieno',t=>t.survey.luggage==='full'],
+  ['soste-0','Nessuna sosta',t=>Number(t.survey.stops)===0],
+  ['soste-1','Una sosta',t=>Number(t.survey.stops)===1],
+  ['soste-2','Due soste',t=>Number(t.survey.stops)===2],
+  ['soste-3plus','Tre o più soste',t=>Number(t.survey.stops)>=3],
+  ['soste-min-0','Soste: 0 minuti',t=>Number(t.survey.stopMinutes)===0],
+  ['soste-min-1-30','Soste: 1–30 minuti',t=>Number(t.survey.stopMinutes)>=1&&Number(t.survey.stopMinutes)<=30],
+  ['soste-min-31-60','Soste: 31–60 minuti',t=>Number(t.survey.stopMinutes)>=31&&Number(t.survey.stopMinutes)<=60],
+  ['soste-min-61plus','Soste: oltre 60 minuti',t=>Number(t.survey.stopMinutes)>60]
+ ]){
+  const values=rows.filter(filter).map(t=>Number(t.gplConsumption)).filter(Number.isFinite);
+  if(values.length)groups.push({key,label,count:values.length,median:median(values)});
+ }
+ return groups;
+}
+function tripDelayInsights(trips=S.trips){
+ const labels={traffic:'Traffico / code',accident:'Incidenti',works:'Lavori / chiusure',weather:'Maltempo',stops:'Soste aggiuntive',vehicle:'Problemi alla vettura',other:'Altro'};
+ const rows=(Array.isArray(trips)?trips:[]).filter(t=>t?.survey&&t?.delayAssessment?.delayed===true);
+ const counts={};
+ for(const trip of rows)for(const cause of Array.isArray(trip.survey.delayCauses)?trip.survey.delayCauses:[]){if(labels[cause])counts[cause]=(counts[cause]||0)+1;}
+ return{delayedTrips:rows.length,causes:Object.entries(counts).map(([key,count])=>({key,label:labels[key],count})).sort((a,b)=>b.count-a.count)};
+}
+function surveyIsComplete(survey){
+ return !!survey&&['yes','no','partial'].includes(survey.climate)&&Number.isInteger(Number(survey.occupants))&&Number(survey.occupants)>=1&&Number(survey.occupants)<=5&&['light','normal','full'].includes(survey.luggage)&&survey.stops!==null&&survey.stops!==undefined&&Number.isInteger(Number(survey.stops))&&Number(survey.stops)>=0&&survey.stopMinutes!==null&&survey.stopMinutes!==undefined&&Number.isFinite(Number(survey.stopMinutes))&&Number(survey.stopMinutes)>=0&&Number(survey.departureAt)>0&&Number(survey.arrivalAt)>Number(survey.departureAt);
+}
+
 function summarizeTrip({log,initialEstimate,endOdo,startOdo,startPos=0,endPos=null,dir=null,finalG=NaN,finalB=NaN,elapsedMinutes=null,drivingMinutes=null}){
  const entries=Array.isArray(log)?log:[],comparable=Number.isFinite(+(initialEstimate?.at))?entries.filter(x=>(+x.t||0)>=+initialEstimate.at):entries;
  const actualSpend=comparable.reduce((a,x)=>a+costOf(x),0);
@@ -1355,7 +1428,7 @@ function cloudUnpackStation(station){
  return safe;
 }
 function cloudUnique(values){return [...new Set(cloudArray(values).filter(Boolean))]}
-function cloudFreshness(x){return Math.max(Number(x?.updatedAt)||0,Number(x?.importedAt)||0,Number(x?.ts)||0,Number(x?.t)||0)}
+function cloudFreshness(x){return Math.max(Number(x?.surveyDraftUpdatedAt)||0,Number(x?.surveyDraftClearedAt)||0,Number(x?.surveyUpdatedAt)||0,Number(x?.updatedAt)||0,Number(x?.importedAt)||0,Number(x?.ts)||0,Number(x?.t)||0)}
 function cloudUnion(remote,local,keyFn){
  const map=new Map();
  for(const item of cloudArray(remote)){const key=keyFn(item);if(key)map.set(key,cloudClone(item));}
@@ -1451,7 +1524,7 @@ function cloudMergeState(local,remote,localWins){
  const clearAllAt=Math.max(Number(l.clearAllTripHistoryAt)||0,Number(r.clearAllTripHistoryAt)||0);
  const remoteTrips=cloudArray(r.trips).map((x,i)=>({...x,id:x.id||tripArchiveId(x,i)}));
  const localTrips=cloudArray(l.trips).map((x,i)=>({...x,id:x.id||tripArchiveId(x,i)}));
- const mergedTrips=cloudUnion(remoteTrips,localTrips,x=>tripArchiveId(x))
+ const mergedTrips=cloudUnion(remoteTrips,localTrips,x=>String(x.id||tripArchiveId(x)))
   .filter(x=>!deletedTripIds.includes(String(x.id||''))&&!deletedTripIds.includes(tripArchiveId(x))&&archivedTripIsAfterReset(x,clearAllAt));
  const travelResetAt=Math.max(Number(l.travelDataResetAt)||0,Number(r.travelDataResetAt)||0);
  const learningResetAt=Math.max(Number(l.learningResetAt)||0,Number(r.learningResetAt)||0);
@@ -1882,7 +1955,9 @@ function calc(){
  if(Number.isFinite(bInput))t.bEstimateConfirmed=false;
  const startOdo=optNum($('#io').value);if(Number.isFinite(startOdo)&&startOdo>0)t.startOdo=startOdo;
  if(!(g>0)){$('#res').innerHTML='<div class="card er">Inserisci i km GPL residui visualizzati dal cruscotto.</div>';return}
- t.g=g;clearPlanDrafts();const last=S.rd[S.rd.length-1],seg=S.log.filter(x=>x.k==='r').length;
+ t.g=g;
+ if(!Number.isFinite(Number(t.departureAt))||Number(t.departureAt)<=0){const plannedDeparture=parseLocalDateTime($('#idt')?.value);if(Number.isFinite(plannedDeparture)&&plannedDeparture>0)t.departureAt=plannedDeparture;}
+ clearPlanDrafts();const last=S.rd[S.rd.length-1],seg=S.log.filter(x=>x.k==='r').length;
  if(!last||last.g!==g||last.pos!==t.pos)S.rd.push({t:Date.now(),pos:t.pos,g,b:t.b,seg});learnDashFactor();save();show();
 }
 function mapsDirectionsUrl(station){
@@ -1892,9 +1967,9 @@ function mapsDirectionsUrl(station){
 function estimateForPlan(P,t,s){
  if(!P||P.impossible)return null;
  const routeKm=Math.max(0,routeTotal(t.dir)-t.pos),petrolKm=Math.min(routeKm,Math.max(0,+P.br||0)),gplKm=Math.max(0,routeKm-petrolKm);
- return{at:Date.now(),spend:P.spend,startPos:t.pos,routeKm,stops:P.stops.length,
+ return{at:Date.now(),spend:P.spend,startPos:t.pos,routeKm,stops:P.stops.length,plannedDepartureAt:Number(t.departureAt)||null,
   g:+t.g||0,b:Number.isFinite(+t.b)?+t.b:null,hasStartB:Number.isFinite(+t.b),margin:t.m,dir:t.dir,
-  cons:s.cons,consB:s.consB,c:s.c,
+  cons:s.cons,consB:s.consB,c:s.c,averageSpeedKmh:s.v,
   estimatedGplLitres:+(gplKm*s.cons*(1+t.m)/100).toFixed(2),
   estimatedPetrolLitres:+(petrolKm*s.consB*(1+t.m)/100).toFixed(2),estimatedPetrolKm:+petrolKm.toFixed(1),estimatedGplKm:+gplKm.toFixed(1)};
 }
@@ -1995,11 +2070,109 @@ function render(){
  const avgOdoDelta=checks.length?checks.reduce((a,x)=>a+(+x.delta||0),0)/checks.length:null;
  const recent=comps.slice(-5).reverse();
  const tripRows=trips.slice(-5).reverse();
- $('#learnInsights').innerHTML=`<b>Confronto stime / realtà</b><br>${comps.length} rifornimenti confrontati con una previsione · ${checks.length} confronti tra km contachilometri e km percorso${avgOdoDelta!==null?` · scarto medio contachilometri/percorso ${avgOdoDelta>=0?'+':''}${avgOdoDelta.toFixed(1).replace('.',',')} km`:''}.<br>${recent.length?recent.map(x=>`<div class="r"><div><b>${esc(x.station||'Rifornimento')}</b><small>${x.plannedDistance!==null&&x.actualDistance!==null?`Sosta: prevista ${Math.round(x.plannedDistance)} km, effettiva ${Math.round(x.actualDistance)} km · `:''}${x.plannedLitres!==null?`GPL: stimati ${Number(x.plannedLitres).toFixed(1)} L, inseriti ${Number(x.actualLitres).toFixed(1)} L · `:''}${x.plannedStopCost!==null?`costo sosta stimato ${eu(x.plannedStopCost)}, pagato ${eu(x.actualCost)} · `:''}${x.listedPrice!==null?`Prezzo: riferimento ${p3(x.listedPrice)}, pagato ${p3(x.actualPrice)} €/L${x.savingVsQuote!==null?` · ${x.savingVsQuote>=0?'risparmio':'in più'} ${eu(Math.abs(x.savingVsQuote))}`:''} · `:''}${x.arrivalGDelta!==null?`GPL all’arrivo: ${Math.round(x.predictedArrivalG)} km previsti, ${Math.round(x.actualArrivalG)} km reali · `:''}${x.arrivalBDelta!==null?`benzina: ${Math.round(x.predictedArrivalB)} km previsti, ${Math.round(x.actualArrivalB)} km reali`:''}</small></div><div class="pr">${eu(x.actualCost)}<small>pagati</small></div></div>`).join(''):'<small>Il confronto si popolerà dopo aver calcolato una sosta e registrato il rifornimento effettivo.</small>'}
- ${tripRows.length?`<hr><b>Viaggi conclusi</b>${tripRows.map(x=>`<div class="r"><div><b>${esc(x.date||'Viaggio')}</b><small>${Number.isFinite(+x.actualKm)&&x.actualKm!==null?`${Math.round(x.actualKm)} km effettivi`:`${Math.round(x.routeKm||0)} km di percorso`} · riforniti ${Number(x.gplRefilled??x.gplLitres??0).toFixed(1)} L GPL / ${Number(x.petrolRefilled??x.petrolLitres??0).toFixed(1)} L benzina${x.gplConsumed!==null&&x.gplConsumed!==undefined?` · GPL consumato ${Number(x.estimatedGplLitres??0).toFixed(1)} L previsti → ${Number(x.gplConsumed).toFixed(1)} L ricostruiti (${Number(x.estimatedGplConsumption??0).toFixed(2)} → ${Number(x.gplConsumption??0).toFixed(2)} L/100 km)`:''}${x.petrolConsumed!==null&&x.petrolConsumed!==undefined?` · benzina ${Number(x.estimatedPetrolLitres??0).toFixed(1)} → ${Number(x.petrolConsumed).toFixed(1)} L (${Number(x.estimatedPetrolConsumption??0).toFixed(2)} → ${Number(x.petrolConsumption??0).toFixed(2)} L/100 km)`:''}${x.elapsedMinutes?` · durata totale ${Math.floor(x.elapsedMinutes/60)}h ${String(x.elapsedMinutes%60).padStart(2,'0')}m · media ${x.averageKmh!==null?Number(x.averageKmh).toFixed(1).replace('.',',')+' km/h':'n.d.'} (${esc(x.speedDistanceSource||'distanza')})`:''}${x.drivingMinutes?` · guida ${Math.floor(x.drivingMinutes/60)}h ${String(x.drivingMinutes%60).padStart(2,'0')}m · media in marcia ${x.drivingAverageKmh!==null?Number(x.drivingAverageKmh).toFixed(1).replace('.',',')+' km/h':'n.d.'}`:''}</small></div><div class="pr">${eu(x.actualSpend??x.sp??0)}<small>${Number.isFinite(+x.estimatedSpend)&&x.estimatedSpend!==null?`stima ${eu(x.estimatedSpend)} · ${x.spendDelta>=0?'oltre la stima':'sotto la stima'} ${eu(Math.abs(x.spendDelta))}`:'stima iniziale non disponibile'}</small></div></div>`).join('')}`:''}`;
+ const comparisonHtml=recent.length?recent.map(x=>`<div class="r"><div><b>${esc(x.station||'Rifornimento')}</b><small>${x.plannedDistance!==null&&x.actualDistance!==null?`Sosta: prevista ${Math.round(x.plannedDistance)} km, effettiva ${Math.round(x.actualDistance)} km · `:''}${x.plannedLitres!==null?`GPL: stimati ${Number(x.plannedLitres).toFixed(1)} L, inseriti ${Number(x.actualLitres).toFixed(1)} L · `:''}${x.plannedStopCost!==null?`costo sosta stimato ${eu(x.plannedStopCost)}, pagato ${eu(x.actualCost)} · `:''}${x.listedPrice!==null?`Prezzo: riferimento ${p3(x.listedPrice)}, pagato ${p3(x.actualPrice)} €/L${x.savingVsQuote!==null?` · ${x.savingVsQuote>=0?'risparmio':'in più'} ${eu(Math.abs(x.savingVsQuote))}`:''} · `:''}${x.arrivalGDelta!==null?`GPL all’arrivo: ${Math.round(x.predictedArrivalG)} km previsti, ${Math.round(x.actualArrivalG)} km reali · `:''}${x.arrivalBDelta!==null?`benzina: ${Math.round(x.predictedArrivalB)} km previsti, ${Math.round(x.actualArrivalB)} km reali`:''}</small></div><div class="pr">${eu(x.actualCost)}<small>pagati</small></div></div>`).join(''):'<small>Il confronto si popolerà dopo aver calcolato una sosta e registrato il rifornimento effettivo.</small>';
+ const tripHtml=tripRows.length?`<hr><b>Viaggi conclusi</b>${tripRows.map(x=>`<div class="r"><div><b>${esc(x.date||'Viaggio')}</b><small>${Number.isFinite(+x.actualKm)&&x.actualKm!==null?`${Math.round(x.actualKm)} km effettivi`:`${Math.round(x.routeKm||0)} km di percorso`} · riforniti ${Number(x.gplRefilled??x.gplLitres??0).toFixed(1)} L GPL / ${Number(x.petrolRefilled??x.petrolLitres??0).toFixed(1)} L benzina${x.gplConsumed!==null&&x.gplConsumed!==undefined?` · GPL consumato ${Number(x.estimatedGplLitres??0).toFixed(1)} L previsti → ${Number(x.gplConsumed).toFixed(1)} L ricostruiti (${Number(x.estimatedGplConsumption??0).toFixed(2)} → ${Number(x.gplConsumption??0).toFixed(2)} L/100 km)`:''}${x.petrolConsumed!==null&&x.petrolConsumed!==undefined?` · benzina ${Number(x.estimatedPetrolLitres??0).toFixed(1)} → ${Number(x.petrolConsumed).toFixed(1)} L (${Number(x.estimatedPetrolConsumption??0).toFixed(2)} → ${Number(x.petrolConsumption??0).toFixed(2)} L/100 km)`:''}${x.elapsedMinutes?` · durata totale ${Math.floor(x.elapsedMinutes/60)}h ${String(x.elapsedMinutes%60).padStart(2,'0')}m · media ${x.averageKmh!==null?Number(x.averageKmh).toFixed(1).replace('.',',')+' km/h':'n.d.'} (${esc(x.speedDistanceSource||'distanza')})`:''}${x.drivingMinutes?` · guida ${Math.floor(x.drivingMinutes/60)}h ${String(x.drivingMinutes%60).padStart(2,'0')}m · media in marcia ${x.drivingAverageKmh!==null?Number(x.drivingAverageKmh).toFixed(1).replace('.',',')+' km/h':'n.d.'}`:''}</small></div><div class="pr">${eu(x.actualSpend??x.sp??0)}<small>${Number.isFinite(+x.estimatedSpend)&&x.estimatedSpend!==null?`stima ${eu(x.estimatedSpend)} · ${x.spendDelta>=0?'oltre la stima':'sotto la stima'} ${eu(Math.abs(x.spendDelta))}`:'stima iniziale non disponibile'}</small></div></div>`).join('')}`:'';
+ const contextual=tripConditionInsights(trips),delayInsights=tripDelayInsights(trips);
+ const contextHtml=contextual.length?`<hr><b>Condizioni reali dei viaggi</b><small>${contextual.map(x=>`${esc(x.label)}: ${x.count} ${x.count===1?'viaggio':'viaggi'} · mediana ricostruita ${x.median.toFixed(2).replace('.',',')} L/100 km${x.count<3?' · campione ancora piccolo':''}`).join('<br>')}</small><small>I dati sono descrittivi: non dimostrano da soli un rapporto di causa-effetto e non modificano il consumo di riferimento. Servono almeno 3 viaggi comparabili per considerare una tendenza.</small>`:'<hr><b>Condizioni reali dei viaggi</b><small>Compila i questionari dallo Storico: l’app inizierà a confrontare climatizzatore, occupanti, bagagli e soste quando saranno disponibili consumi ricostruibili.</small>';
+ const delayHtml=delayInsights.delayedTrips?`<small>Viaggi oltre previsione: ${delayInsights.delayedTrips}${delayInsights.causes.length?` · cause indicate: ${delayInsights.causes.map(x=>`${esc(x.label)} (${x.count})`).join(', ')}`:''}. Le cause sono dichiarazioni dell’utente, non diagnosi automatiche.</small>`:'';
+ $('#learnInsights').innerHTML=`<b>Confronto stime / realtà</b><br>${comps.length} rifornimenti confrontati con una previsione · ${checks.length} confronti tra km contachilometri e km percorso${avgOdoDelta!==null?` · scarto medio contachilometri/percorso ${avgOdoDelta>=0?'+':''}${avgOdoDelta.toFixed(1).replace('.',',')} km`:''}.<br>${comparisonHtml}${tripHtml}${contextHtml}${delayHtml}`;
  renderSummary();
  regView();
 }
+let editingTripSurveyId=null,surveyDraftDirty=false;
+function lastTripSurveyDefaults(){
+ const previous=[...(S.trips||[])].reverse().find(x=>surveyIsComplete(x.survey))?.survey;
+ // Riutilizza solo le condizioni abituali. Orari, previsione Waze e imprevisti
+ // sono specifici di ogni viaggio e non devono propagarsi al successivo.
+ return previous?{climate:previous.climate,occupants:previous.occupants,luggage:previous.luggage,stops:previous.stops,stopMinutes:previous.stopMinutes}:{climate:'',occupants:'',luggage:'',stops:'',stopMinutes:''};
+}
+function surveyFormValues(){
+ const occupants=optNum($('#surveyOccupants')?.value),stops=optNum($('#surveyStops')?.value),stopMinutes=optNum($('#surveyStopMinutes')?.value),expected=parseDuration($('#surveyExpectedDrive')?.value);
+ const departure=parseLocalDateTime($('#surveyDeparture')?.value),arrival=parseLocalDateTime($('#surveyArrival')?.value);
+ return{climate:$('#surveyClimate')?.value||null,occupants:Number.isFinite(occupants)?occupants:null,luggage:$('#surveyLuggage')?.value||null,stops:Number.isFinite(stops)?stops:null,stopMinutes:Number.isFinite(stopMinutes)?stopMinutes:null,departureAt:Number.isFinite(departure)?departure:null,arrivalAt:Number.isFinite(arrival)?arrival:null,expectedDriveMinutes:Number.isFinite(expected)?expected:null,delayCauses:$$('[data-delay-cause]:checked').map(el=>el.value),delayNote:String($('#surveyDelayNote')?.value||'').trim().slice(0,500)};
+}
+function saveTripSurveyDraft(){
+ if(!surveyDraftDirty)return false;
+ const id=String($('#surveyTripId')?.value||'');if(!id)return false;
+ const trip=S.trips.find(x=>String(x.id||tripArchiveId(x))===id);if(!trip)return false;
+ trip.surveyDraft={...surveyFormValues(),savedAt:Date.now()};trip.surveyDraftUpdatedAt=trip.surveyDraft.savedAt;
+ const stored=persistLocal(true,false);if(stored)surveyDraftDirty=false;return stored;
+}
+function updateTripSurveyPreview(){
+ const trip=S.trips.find(x=>String(x.id||tripArchiveId(x))===String(editingTripSurveyId));if(!trip)return;
+ const dep=parseLocalDateTime($('#surveyDeparture')?.value),arr=parseLocalDateTime($('#surveyArrival')?.value);
+ const hasRange=Number.isFinite(dep)&&Number.isFinite(arr)&&arr>dep;
+ const minutes=hasRange?Math.round((arr-dep)/60000):Number(trip.elapsedMinutes)||null;
+ const stops=optNum($('#surveyStopMinutes')?.value),drive=minutes!==null&&Number.isFinite(stops)?minutes-stops:null;
+ const preview=$('#surveyTimePreview');
+ if(preview)preview.textContent=minutes===null?'Inserisci partenza e arrivo per calcolare la durata.':`Durata porta-a-porta ${Math.floor(minutes/60)}h ${String(minutes%60).padStart(2,'0')}m${drive!==null&&drive>=0?` · guida effettiva stimata ${Math.floor(drive/60)}h ${String(drive%60).padStart(2,'0')}m`:''}.`;
+ const expected=parseDuration($('#surveyExpectedDrive')?.value);
+ const assessment=assessTripDelay(trip,{departureAt:dep,arrivalAt:arr,stopMinutes:stops,expectedDriveMinutes:Number.isFinite(expected)?expected:null});
+ const alertBox=$('#surveyDelayPrompt'),causesBox=$('#surveyDelayCauses');
+ if(alertBox){alertBox.hidden=!assessment.delayed;alertBox.innerHTML=assessment.delayed?`<b>Il viaggio è durato più del previsto.</b><small>${assessment.source==='Waze / Google Maps'?'Confronto con il tempo indicato dal navigatore.':'Confronto con la stima interna del percorso.'} ${assessment.overMinutes!==null?`Scarto del tempo di marcia: ${assessment.overMinutes>0?'+':''}${assessment.overMinutes} minuti.`:'Su una tratta lunga la durata porta-a-porta ha superato le 8 ore.'} Per le statistiche, indica la causa se la conosci.</small>`:'';}
+ if(causesBox)causesBox.hidden=!assessment.delayed;
+}
+function openTripSurvey(id){
+ const trip=S.trips.find(x=>String(x.id||tripArchiveId(x))===String(id));if(!trip)return false;
+ editingTripSurveyId=String(trip.id||tripArchiveId(trip));
+ const dlg=$('#tripSurveyDialog');if(!dlg)return false;
+ const defaults=lastTripSurveyDefaults(),hasSavedSurvey=!!trip.survey,hasDraft=!!trip.surveyDraft;
+ const survey=hasDraft?trip.surveyDraft:hasSavedSurvey?trip.survey:defaults;
+ surveyDraftDirty=false;
+ $('#tripSurveyTitle').textContent=`Dati viaggio · ${trip.dir==='GN'?'Genova → Napoli':'Napoli → Genova'}`;
+ $('#surveyTripId').value=editingTripSurveyId;
+ $('#surveyClimate').value=survey.climate??'';
+ $('#surveyOccupants').value=survey.occupants==null?'':String(survey.occupants);
+ $('#surveyLuggage').value=survey.luggage??'';
+ $('#surveyStops').value=survey.stops==null?'':String(survey.stops);
+ $('#surveyStopMinutes').value=survey.stopMinutes==null?'':String(survey.stopMinutes);
+ const departure=hasDraft||hasSavedSurvey?survey.departureAt:(trip.departureAt??trip.initialEstimate?.plannedDepartureAt??null);
+ const arrival=hasDraft||hasSavedSurvey?survey.arrivalAt:(trip.arrivalAt??trip.archivedAt??null);
+ $('#surveyDeparture').value=dateTimeLocalValueFromMs(departure);
+ $('#surveyArrival').value=dateTimeLocalValueFromMs(arrival);
+ const expected=hasDraft||hasSavedSurvey?survey.expectedDriveMinutes:trip.expectedDriveMinutes;
+ $('#surveyExpectedDrive').value=Number.isFinite(Number(expected))&&Number(expected)>0?`${Math.floor(Number(expected)/60)}:${String(Math.round(Number(expected)%60)).padStart(2,'0')}`:'';
+ $('#surveyDelayNote').value=survey.delayNote||'';
+ const causes=Array.isArray(survey.delayCauses)?survey.delayCauses:[];
+ $$('[data-delay-cause]').forEach(el=>{el.checked=causes.includes(el.value)});
+ updateTripSurveyPreview();
+ if(!dlg.open)dlg.showModal();return true;
+}
+function saveTripSurvey(){
+ const id=String($('#surveyTripId')?.value||''),trip=S.trips.find(x=>String(x.id||tripArchiveId(x))===id);if(!trip)return false;
+ const climate=$('#surveyClimate').value,occupants=optNum($('#surveyOccupants').value),luggage=$('#surveyLuggage').value;
+ const stops=optNum($('#surveyStops').value),stopMinutes=optNum($('#surveyStopMinutes').value);
+ if(climate&&!['yes','no','partial'].includes(climate)){alert('Seleziona un valore valido per il climatizzatore.');return false}
+ if(Number.isFinite(occupants)&&(!Number.isInteger(occupants)||occupants<1||occupants>5)){alert('Gli occupanti devono essere compresi tra 1 e 5.');return false}
+ if(luggage&&!['light','normal','full'].includes(luggage)){alert('Seleziona un livello di bagagli valido.');return false}
+ if(Number.isFinite(stops)&&(!Number.isInteger(stops)||stops<0||stops>12)){alert('Il numero di soste deve essere compreso tra 0 e 12.');return false}
+ if(Number.isFinite(stopMinutes)&&(!Number.isInteger(stopMinutes)||stopMinutes<0||stopMinutes>1440)){alert('Il tempo complessivo delle soste deve essere compreso tra 0 e 1440 minuti.');return false}
+ const departure=parseLocalDateTime($('#surveyDeparture').value),arrival=parseLocalDateTime($('#surveyArrival').value);
+ if(Number.isNaN(departure)||Number.isNaN(arrival)){alert('Controlla data e ora di partenza e arrivo.');return false}
+ if(departure!==null&&arrival!==null&&arrival<=departure){alert('L’arrivo deve essere successivo alla partenza.');return false}
+ const enteredExpected=parseDuration($('#surveyExpectedDrive').value);
+ if(Number.isNaN(enteredExpected)||Number.isFinite(enteredExpected)&&(enteredExpected<60||enteredExpected>24*60)){alert('Il tempo Waze/Google Maps deve essere nel formato ore:minuti e compreso tra 01:00 e 24:00.');return false}
+ const elapsed=departure!==null&&arrival!==null?Math.round((arrival-departure)/60000):Number(trip.elapsedMinutes)||null;
+ if(Number.isFinite(stopMinutes)&&elapsed!==null&&stopMinutes>elapsed){alert('Il tempo delle soste non può superare la durata totale del viaggio.');return false}
+ const hadSurveyStopMinutes=trip.survey?.stopMinutes!==null&&trip.survey?.stopMinutes!==undefined;
+ const previousDrivingMinutes=Number(trip.drivingMinutes);
+ const keepManualDrivingMinutes=trip.drivingMinutesSource==='end-form'||(!trip.survey&&!hadSurveyStopMinutes&&Number.isFinite(previousDrivingMinutes)&&previousDrivingMinutes>0);
+ const causes=$$('[data-delay-cause]:checked').map(el=>el.value);
+ const survey={climate:climate||null,occupants:Number.isFinite(occupants)?occupants:null,luggage:luggage||null,stops:Number.isFinite(stops)?stops:null,stopMinutes:Number.isFinite(stopMinutes)?stopMinutes:null,departureAt:Number.isFinite(departure)?departure:null,arrivalAt:Number.isFinite(arrival)?arrival:null,expectedDriveMinutes:Number.isFinite(enteredExpected)?enteredExpected:null,delayCauses:causes,delayNote:String($('#surveyDelayNote').value||'').trim().slice(0,500),savedAt:Date.now()};
+ const delayAssessment=assessTripDelay(trip,survey);
+ if(!delayAssessment.delayed){survey.delayCauses=[];survey.delayNote=''}
+ trip.survey=survey;trip.surveyUpdatedAt=survey.savedAt;trip.surveyDraft=null;trip.surveyDraftUpdatedAt=0;trip.surveyDraftClearedAt=survey.savedAt;surveyDraftDirty=false;
+ trip.departureAt=survey.departureAt;trip.arrivalAt=survey.arrivalAt;
+ trip.expectedDriveMinutes=survey.expectedDriveMinutes;
+ if(elapsed!==null){trip.elapsedMinutes=elapsed;const routeKm=Number(trip.actualKm??trip.odoKm??trip.routeKm??routeTotal(trip.dir));trip.averageKmh=routeKm>0?+(routeKm/(elapsed/60)).toFixed(1):null;
+  if(Number.isFinite(stopMinutes)){trip.drivingMinutes=Math.max(0,elapsed-stopMinutes);trip.drivingMinutesSource='survey-stop-time';trip.drivingAverageKmh=routeKm>0&&trip.drivingMinutes>0?+(routeKm/(trip.drivingMinutes/60)).toFixed(1):null;}
+  else if(keepManualDrivingMinutes){trip.drivingMinutes=previousDrivingMinutes;trip.drivingMinutesSource=trip.drivingMinutesSource||'end-form';trip.drivingAverageKmh=routeKm>0&&trip.drivingMinutes>0?+(routeKm/(trip.drivingMinutes/60)).toFixed(1):null;}
+  else{trip.drivingMinutes=null;trip.drivingMinutesSource='';trip.drivingAverageKmh=null;}
+ }
+ trip.delayAssessment=delayAssessment;
+ save();$('#tripSurveyDialog')?.close();editingTripSurveyId=null;render();return true;
+}
+
 function regView(){
  const cancelButton=$('#cancelTrip');if(cancelButton)cancelButton.hidden=!isJourneyInProgress();
  const cancelHint=$('#cancelTripHint');if(cancelHint)cancelHint.hidden=!isJourneyInProgress();
@@ -2012,8 +2185,13 @@ function regView(){
  else $('#prev').innerHTML='<small>Inserisci o importa almeno un prezzo GPL per ottenere il preventivo.</small>';
  const journeyActive=isJourneyInProgress();
  const history=S.trips.map((x,index)=>({x,index})).reverse();
- const historyHtml=history.length?history.map(({x,index})=>`<div class="history-trip"><div><b>${esc(x.date||'Viaggio')} · ${x.dir==='GN'?'Genova → Napoli':'Napoli → Genova'}</b><small>${Math.round(x.actualKm??x.routeKm??routeTotal(x.dir))} km · ${eu(x.actualSpend??x.sp??0)} · ${eu((x.actualSpend??x.sp??0)/Math.max(1,x.odoKm||x.routeKm||routeTotal(x.dir))*100)}/100 km</small></div><button type="button" class="delete-trip" data-delete-trip="${index}" ${journeyActive?'disabled title="Chiudi o annulla prima il viaggio attivo"':''}>Elimina</button></div>`).join(''):'<small>Nessun viaggio archiviato.</small>';
- $('#prev').innerHTML+=`<div class="history-wrap"><b>Storico viaggi (${S.trips.length})</b><small>Eliminare un viaggio azzera tutti i campioni di apprendimento, perché oggi non sono separati per singolo viaggio. Prezzi personali e aree non vengono toccati.</small>${historyHtml}<button type="button" class="delete-trip delete-all-trips" data-delete-all-travel ${journeyActive?'disabled title="Chiudi o annulla prima il viaggio attivo"':''}>Elimina tutto lo storico e l’apprendimento</button>${journeyActive?'<small class="wa">Per cancellare lo storico, prima chiudi o annulla il viaggio in corso.</small>':''}</div>`;
+ const historyHtml=history.length?history.map(({x,index})=>{
+  const surveyed=surveyIsComplete(x.survey),delay=x.delayAssessment?.delayed===true;
+  const status=x.surveyDraft?'Bozza salvata · da completare':surveyed?'Questionario compilato':x.survey?'Dati parziali':'Questionario da compilare';
+  const elapsed=x.elapsedMinutes?` · ${Math.floor(x.elapsedMinutes/60)}h ${String(x.elapsedMinutes%60).padStart(2,'0')}m`:'';
+  return `<div class="history-trip history-trip-expanded"><div class="history-trip-main"><b>${esc(x.date||'Viaggio')} · ${x.dir==='GN'?'Genova → Napoli':'Napoli → Genova'}</b><small>${Math.round(x.actualKm??x.routeKm??routeTotal(x.dir))} km · ${eu(x.actualSpend??x.sp??0)}${elapsed} · ${esc(status)}${delay?' · <span class="wa">durata oltre previsione</span>':''}</small></div><div class="history-trip-actions"><button type="button" class="trip-survey-btn" data-trip-survey="${esc(x.id||tripArchiveId(x,index))}">${x.survey||x.surveyDraft?'Modifica dati':'Completa dati'}</button><button type="button" class="delete-trip" data-delete-trip="${index}" ${journeyActive?'disabled title="Chiudi o annulla prima il viaggio attivo"':''}>Elimina</button></div></div>`;
+ }).join(''):'<small>Nessun viaggio archiviato.</small>';
+ $('#prev').innerHTML+=`<div class="history-wrap"><b>Storico viaggi (${S.trips.length})</b><small>Puoi compilare o correggere i dettagli anche dopo giorni. I dati del questionario vengono salvati insieme al viaggio e sincronizzati con Firebase; la cancellazione del viaggio rimuove anche queste informazioni.</small>${historyHtml}<button type="button" class="delete-trip delete-all-trips" data-delete-all-travel ${journeyActive?'disabled title="Chiudi o annulla prima il viaggio attivo"':''}>Elimina tutto lo storico e l’apprendimento</button>${journeyActive?'<small class="wa">Per cancellare lo storico, prima chiudi o annulla il viaggio attivo.</small>':''}</div>`;
 }
 function tab(n){$$('.tab').forEach(x=>x.hidden=x.id!=='t-'+n);$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===n))}
 let priceEditTarget=null;
@@ -2147,6 +2325,27 @@ function init(){
  $('#priceEditValue')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveEditedPrice()}});
  priceDialog?.addEventListener('click',e=>{if(e.target===priceDialog)closePriceEditor()});
  priceDialog?.addEventListener('close',()=>{priceEditTarget=null});
+ const surveyDialog=$('#tripSurveyDialog');
+ $('#tripSurveySave')?.addEventListener('click',saveTripSurvey);
+ const closeSurvey=()=>{if(editingTripSurveyId)saveTripSurveyDraft();surveyDialog?.close()};
+ $('#tripSurveyCancel')?.addEventListener('click',closeSurvey);
+ $('#tripSurveyCancelBottom')?.addEventListener('click',closeSurvey);
+ ['surveyClimate','surveyOccupants','surveyLuggage','surveyStops','surveyStopMinutes','surveyExpectedDrive','surveyDeparture','surveyArrival','surveyDelayNote'].forEach(id=>{
+  const el=$('#'+id);el?.addEventListener('input',()=>{surveyDraftDirty=true;saveTripSurveyDraft();updateTripSurveyPreview()});
+  el?.addEventListener('change',()=>{surveyDraftDirty=true;saveTripSurveyDraft();updateTripSurveyPreview()});
+ });
+ $$('[data-delay-cause]').forEach(el=>el.addEventListener('change',()=>{
+  if(el.checked&&el.value==='none')$$('[data-delay-cause]').forEach(other=>{if(other!==el)other.checked=false});
+  else if(el.checked) {const none=$('[data-delay-cause="none"]');if(none)none.checked=false}
+  surveyDraftDirty=true;saveTripSurveyDraft();updateTripSurveyPreview();
+ }));
+ surveyDialog?.addEventListener('click',e=>{if(e.target===surveyDialog)closeSurvey()});
+ surveyDialog?.addEventListener('close',()=>{
+  if(editingTripSurveyId)saveTripSurveyDraft();
+  const trip=S.trips.find(x=>String(x.id||tripArchiveId(x))===String(editingTripSurveyId));
+  if(trip?.surveyDraft)scheduleCloudSync(400);
+  editingTripSurveyId=null;
+ });
  const versionLabel=$('#appVersion');if(versionLabel)versionLabel.textContent='v'+APP_VERSION;
  $('#idt').value=localDateTimeValue();departureManuallySet=false;
  $$('nav button').forEach(b=>b.onclick=()=>{tab(b.dataset.t);render()});
@@ -2157,7 +2356,7 @@ function init(){
  $('#sets').addEventListener('input',e=>{if(e.target.matches('input[data-k]'))e.target.dataset.dirty='1'});
  $('#backupExport')?.addEventListener('click',exportFullBackup);
  $('#cancelTrip')?.addEventListener('click',cancelActiveTrip);
- $('#prev')?.addEventListener('click',e=>{const del=e.target.closest('[data-delete-trip]');if(del){deleteArchivedTrip(Number(del.dataset.deleteTrip));return}if(e.target.closest('[data-delete-all-travel]'))deleteAllTripHistory()});
+ $('#prev')?.addEventListener('click',e=>{const survey=e.target.closest('[data-trip-survey]');if(survey){openTripSurvey(survey.dataset.tripSurvey);return}const del=e.target.closest('[data-delete-trip]');if(del){deleteArchivedTrip(Number(del.dataset.deleteTrip));return}if(e.target.closest('[data-delete-all-travel]'))deleteAllTripHistory()});
  $('#dataCheck')?.addEventListener('click',runDataIntegrityCheck);
  function updateOfflineNotice(){const note=$('#offlineNotice');if(!note)return;note.hidden=navigator.onLine!==false;if(!note.hidden)note.textContent='OFFLINE · Prezzi e aree già salvati restano consultabili; aggiornamenti MIMIT e sincronizzazione cloud riprenderanno quando torna la connessione.';}
  updateOfflineNotice();window.addEventListener('online',()=>{updateOfflineNotice();updateCloudUI();});window.addEventListener('offline',updateOfflineNotice);
@@ -2228,14 +2427,14 @@ function init(){
   if(comparison){const lines=[];if(comparison.plannedDistance!==null&&comparison.actualDistance!==null)lines.push(`Sosta: prevista ${Math.round(comparison.plannedDistance)} km, effettiva ${Math.round(comparison.actualDistance)} km.`);if(comparison.plannedLitres!==null)lines.push(`Litri: previsti ${comparison.plannedLitres.toFixed(1)} L, inseriti ${L.toFixed(1)} L.`);if(comparison.listedPrice!==null){const effect=comparison.savingVsQuote;lines.push(`Prezzo: riferimento ${p3(comparison.listedPrice)} €/L, pagato ${p3(p)} €/L${effect!==null?` (${effect>=0?'risparmio':'in più'} ${eu(Math.abs(effect))} sul volume acquistato)`:''}.`)};if(comparison.arrivalGDelta!==null)lines.push(`Autonomia GPL all’arrivo: prevista ${Math.round(comparison.predictedArrivalG)} km, effettiva ${Math.round(comparison.actualArrivalG)} km.`);if(comparison.arrivalBDelta!==null)lines.push(`Autonomia benzina all’arrivo: prevista ${Math.round(comparison.predictedArrivalB)} km, effettiva ${Math.round(comparison.actualArrivalB)} km.`);$('#learnHint').innerHTML+=`<small class="hint">Confronto previsione / realtà: ${esc(lines.join(' '))}</small>`}
   clearPlanDrafts();$('#rl').value='';$('#rtot').value='';$('#rg').value='';$('#rb').value='';$('#rga').value='';$('#rba').value='';$('#rodo').value='';$('#rkmFuel').value='';$('#rfull').checked=false;save();invalidatePlan();render();tab('piano')};
  $('#end').onclick=()=>{
-  if((!S.log.length&&!S.trip.initialEstimate)||!confirm('Chiudere il viaggio e archiviare il confronto tra stima e realtà? Puoi inserire durata e autonomie finali, se disponibili.'))return;
+  if((!S.log.length&&!S.trip.initialEstimate)||!confirm('Chiudere e archiviare il viaggio? Non devi compilare adesso il questionario: potrai richiamare questo viaggio dallo Storico e inserire o correggere con calma clima, occupanti, bagagli, soste e imprevisti.'))return;
   const elapsedMinutes=parseDuration($('#endElapsed').value),drivingMinutes=parseDuration($('#endDriving').value);
   if(Number.isNaN(elapsedMinutes)||Number.isNaN(drivingMinutes)){alert('Inserisci i tempi nel formato ore:minuti, per esempio 07:35.');return}
   if(elapsedMinutes===0||drivingMinutes===0){alert('La durata deve essere maggiore di zero.');return}
   if(drivingMinutes!==null&&elapsedMinutes===null){alert('Per registrare il tempo di guida devi inserire anche il tempo totale trascorso.');return}
   if(drivingMinutes!==null&&drivingMinutes>elapsedMinutes){alert('Il tempo di guida non può superare il tempo totale trascorso.');return}
   const endOdo=optNum($('#endOdo').value),finalG=optNum($('#endG').value),finalB=optNum($('#endB').value),startPos=S.trip.initialEstimate?.startPos??(S.log[0]?.pos||0),summary=summarizeTrip({log:S.log,initialEstimate:S.trip.initialEstimate,endOdo,startOdo:S.trip.startOdo,startPos,endPos:routeTotal(S.trip.dir),dir:S.trip.dir,finalG,finalB,elapsedMinutes,drivingMinutes});
-  summary.dir=S.trip.dir;summary.initialEstimate=S.trip.initialEstimate||null;summary.id=`trip-${Date.now()}-${S.trip.dir}-${S.trips.length}`;summary.archivedAt=Date.now();S.trips.push(summary);S.log=[];S.rd=[];S.trip.pos=0;S.trip.g='';S.trip.b='';S.trip.bAuto=true;S.trip.bEstimateConfirmed=false;S.trip.bLevelPct=Number(S.set.levelB)||50;S.trip.bTankL=Number(S.set.tankB)||50;S.trip.bConsB=Number(S.set.consB)||5.7;S.trip.initialEstimate=null;S.trip.lastPlan=null;S.trip.startOdo=null;$('#endOdo').value='';$('#endG').value='';$('#endB').value='';$('#endElapsed').value='';$('#endDriving').value='';save();invalidatePlan();render()
+  summary.dir=S.trip.dir;summary.initialEstimate=S.trip.initialEstimate||null;summary.id=`trip-${Date.now()}-${S.trip.dir}-${S.trips.length}`;summary.archivedAt=Date.now();summary.departureAt=Number(S.trip.departureAt)||Number(S.trip.initialEstimate?.plannedDepartureAt)||null;summary.arrivalAt=summary.archivedAt;summary.expectedDriveMinutes=null;summary.drivingMinutesSource=drivingMinutes!==null?'end-form':'';summary.survey=null;summary.delayAssessment=null;S.trips.push(summary);S.log=[];S.rd=[];S.trip.pos=0;S.trip.g='';S.trip.b='';S.trip.bAuto=true;S.trip.bEstimateConfirmed=false;S.trip.bLevelPct=Number(S.set.levelB)||50;S.trip.bTankL=Number(S.set.tankB)||50;S.trip.bConsB=Number(S.set.consB)||5.7;S.trip.initialEstimate=null;S.trip.lastPlan=null;S.trip.startOdo=null;S.trip.departureAt=null;S.trip.expectedDriveMinutes=null;$('#endOdo').value='';$('#endG').value='';$('#endB').value='';$('#endElapsed').value='';$('#endDriving').value='';save();invalidatePlan();render()
  };
  $('#csv').onclick=()=>{const cols=['data','carburante','litri','prezzo_eur_l','totale_eur','dove','contachilometri','pieno','prezzo_riferimento_eur_l','km_percorso_da_ultimo_rifornimento','km_contachilometri_da_ultimo_rifornimento','sosta_prevista','distanza_prevista_km','litri_previsti','autonomia_gpl_prevista_all_arrivo_km','autonomia_gpl_reale_all_arrivo_km','autonomia_benzina_prevista_all_arrivo_km','autonomia_benzina_reale_all_arrivo_km'];const rows=S.log.map(x=>{const c=S.learn.comparisons.find(y=>y.t===x.comparison);return[new Date(x.t).toISOString(),x.f,x.L,x.p,costOf(x),x.w,x.odo??'',x.full?'si':'no',x.quote??'',x.routeDelta??'',x.odometerDelta??'',c?.plannedStation??'',c?.plannedDistance??'',c?.plannedLitres??'',c?.predictedArrivalG??'',c?.actualArrivalG??'',c?.predictedArrivalB??'',c?.actualArrivalB??''].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')});const csv=[cols.join(';'),...rows].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rifornimenti-e-confronto-stime.csv';a.click();URL.revokeObjectURL(a.href)};
  tab('piano');render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});initCloud();
