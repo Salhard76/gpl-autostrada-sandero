@@ -1,6 +1,6 @@
 
 'use strict';
-const APP_VERSION='2.20.8';
+const APP_VERSION='2.20.9';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
 const ROUTE_TOTAL={GN:702.6,NG:710.7};
 const routeTotal=dir=>ROUTE_TOTAL[dir]??ROUTE_TOTAL.GN;
@@ -149,14 +149,23 @@ function load(){
    if(typeof j.trip?.bAuto!=='boolean'){const savedB=String(j.trip?.b??'').trim();trip.bAuto=!(savedB!==''&&Number.isFinite(Number(savedB)));}
    if(wasGeneric&&j.trip?.m===.1)trip.m=.2;
    if(migrateTripPosition(trip,j.st))routePositionMigrated=true;
+   const savedLog=Array.isArray(j.log)?j.log:[];
+   const legacyHasTravelEvidence=Number(trip.pos)>0||savedLog.some(x=>x?.inTrip!==false);
+   if(!['planned','active'].includes(trip.status)){
+    trip.status=legacyHasTravelEvidence?'active':'planned';
+    if(trip.status==='active')trip.startedAt=Number(trip.startedAt)||Number(savedLog.find(x=>x?.inTrip!==false)?.t)||Number(trip.initialEstimate?.at)||Date.now();
+    else{trip.planPreview=trip.planPreview||trip.initialEstimate||null;trip.planDepartureAt=Number(trip.planDepartureAt)||Number(trip.departureAt)||Number(trip.initialEstimate?.plannedDepartureAt)||null;trip.initialEstimate=null;trip.departureAt=null;trip.startedAt=null;}
+   }
+   if(trip.status==='active')trip.startedAt=Number(trip.startedAt)||Number(trip.initialEstimate?.at)||Date.now();
+   if(trip.status==='planned'){trip.startedAt=null;trip.initialEstimate=null;}
    const learn={...EMPTY_LEARN(),...(j.learn||{}),samples:{...EMPTY_LEARN().samples,...(j.learn?.samples||{})},fullAnchors:{...EMPTY_LEARN().fullAnchors,...(j.learn?.fullAnchors||{})},fuelSinceFull:{...EMPTY_LEARN().fuelSinceFull,...(j.learn?.fuelSinceFull||{})},dashboardSamples:Array.isArray(j.learn?.dashboardSamples)?j.learn.dashboardSamples:[],manualOverride:{...EMPTY_LEARN().manualOverride,...(j.learn?.manualOverride||{})},comparisons:Array.isArray(j.learn?.comparisons)?j.learn.comparisons:[],distanceChecks:Array.isArray(j.learn?.distanceChecks)?j.learn.distanceChecks:[]};
-   const state={...j,vehicle:VEHICLE_ID,st:j.st,ign:Array.isArray(j.ign)?j.ign.map(cleanImportedAreaData):[],log:Array.isArray(j.log)?j.log:[],rd:Array.isArray(j.rd)?j.rd:[],trips:Array.isArray(j.trips)?j.trips:[],learn,set:settings,trip,travelDataResetAt:Number(j.travelDataResetAt)||0,learningResetAt:Number(j.learningResetAt)||0,deletedTripIds:Array.isArray(j.deletedTripIds)?j.deletedTripIds:[],clearAllTripHistoryAt:Number(j.clearAllTripHistoryAt)||0};
+   const state={...j,vehicle:VEHICLE_ID,st:j.st,ign:Array.isArray(j.ign)?j.ign.map(cleanImportedAreaData):[],log:savedLog,rd:Array.isArray(j.rd)?j.rd:[],trips:Array.isArray(j.trips)?j.trips:[],learn,set:settings,trip,travelDataResetAt:Number(j.travelDataResetAt)||0,learningResetAt:Number(j.learningResetAt)||0,deletedTripIds:Array.isArray(j.deletedTripIds)?j.deletedTripIds:[],clearAllTripHistoryAt:Number(j.clearAllTripHistoryAt)||0};
    state.trips.forEach((x,i)=>{if(!x.id)x.id=tripArchiveId(x,i)});
    if(routePositionMigrated){localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(CLOUD_LOCAL_TS_KEY,String(Date.now()));}
    return state;
   }
  }catch(e){}
- return{vehicle:VEHICLE_ID,st:SEED.map((r,i)=>applyWorkbookMetadata({id:i+1,dir:r[0],name:r[1],ramo:r[2],km:r[3],d:r[4],gpl:null,ts:0,src:'elenco base · prezzo da inserire',ev:[],priceHistory:[]})),ign:[],log:[],rd:[],trips:[],learn:EMPTY_LEARN(),set:{...DEF},trip:{dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,bLevelPct:50,bTankL:50,bConsB:5.7},travelDataResetAt:0,learningResetAt:0,deletedTripIds:[],clearAllTripHistoryAt:0};
+ return{vehicle:VEHICLE_ID,st:SEED.map((r,i)=>applyWorkbookMetadata({id:i+1,dir:r[0],name:r[1],ramo:r[2],km:r[3],d:r[4],gpl:null,ts:0,src:'elenco base · prezzo da inserire',ev:[],priceHistory:[]})),ign:[],log:[],rd:[],trips:[],learn:EMPTY_LEARN(),set:{...DEF},trip:{dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,bLevelPct:50,bTankL:50,bConsB:5.7,status:'planned',startedAt:null,planPreview:null,planDepartureAt:null,expectedDriveMinutes:null},travelDataResetAt:0,learningResetAt:0,deletedTripIds:[],clearAllTripHistoryAt:0};
 }
 function tripArchiveId(trip,index=0){
  const date=String(trip?.date||'viaggio'),dir=String(trip?.dir||'GN'),route=Number(trip?.routeKm||0).toFixed(1),actual=Number(trip?.actualKm||trip?.odoKm||0).toFixed(1),spend=Number(trip?.actualSpend??trip?.sp??0).toFixed(2),elapsed=Number(trip?.elapsedMinutes||0),odo=Number(trip?.odoKm||0),archived=Number(trip?.archivedAt||0);
@@ -177,8 +186,8 @@ function resetTravelLearning(state=S){
 }
 function clearActiveTripState(state=S){
  const old=state.trip||{},dir=old.dir==='NG'?'NG':'GN';
- state.log=[];state.rd=[];
- state.trip={...old,dir,pos:0,g:'',b:'',bAuto:true,bEstimateConfirmed:false,bLevelPct:Number(state.set?.levelB)||50,bTankL:Number(state.set?.tankB)||50,bConsB:Number(state.set?.consB)||5.7,initialEstimate:null,lastPlan:null,startOdo:null};
+ state.log=(Array.isArray(state.log)?state.log:[]).filter(x=>x?.inTrip===false);state.rd=[];
+ state.trip={...old,dir,pos:0,g:'',b:'',bAuto:true,bEstimateConfirmed:false,bLevelPct:Number(state.set?.levelB)||50,bTankL:Number(state.set?.tankB)||50,bConsB:Number(state.set?.consB)||5.7,status:'planned',startedAt:null,planPreview:null,planDepartureAt:null,expectedDriveMinutes:null,departureAt:null,arrivalAt:null,initialEstimate:null,lastPlan:null,startOdo:null};
  return state;
 }
 function markActiveTripReset(state=S){
@@ -220,7 +229,7 @@ function persistLocal(markModified=true,queueCloud=true){
  return true;
 }
 const save=()=>persistLocal(true,true);
-const invalidatePlan=()=>{if($('#res'))$('#res').innerHTML='';if(S?.trip)S.trip.lastPlan=null;};
+const invalidatePlan=()=>{if($('#res'))$('#res').innerHTML='';if(S?.trip){S.trip.lastPlan=null;if(!isJourneyInProgress(S)){S.trip.planPreview=null;S.trip.initialEstimate=null;}}renderTripLifecycle();};
 const eu=n=>(Number(n)||0).toFixed(2).replace('.',',')+' €',p3=n=>(Number(n)||0).toFixed(3).replace('.',','),
  nk=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\(.*?\)/g,'').replace(/[^a-z0-9]/g,''),
  esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
@@ -676,7 +685,10 @@ function renderMimitCounters(title,row,opts={}){
  return `<section class="mimit-report-section${opts.total?' mimit-report-total':''}"><b class="mimit-report-title">${title}</b><div class="mimit-report-grid">${cards}</div>${pending}${missingLine}</section>`;
 }
 function isJourneyInProgress(state=S){
- return Number(state?.trip?.pos)>0 || (Array.isArray(state?.log)&&state.log.length>0) || !!state?.trip?.initialEstimate;
+ const trip=state?.trip||{};
+ if(trip.status==='active')return true;
+ if(trip.status==='planned')return false;
+ return Number(trip.pos)>0||(Array.isArray(state?.log)&&state.log.some(x=>x?.inTrip!==false))||!!trip.initialEstimate;
 }
 function shouldDeferCloudSync(state=S){return isJourneyInProgress(state)}
 function shouldInvalidatePlanAfterMimitSync(planRelevantChange,state=S){
@@ -1299,7 +1311,7 @@ function surveyIsComplete(survey){
 }
 
 function summarizeTrip({log,initialEstimate,endOdo,startOdo,startPos=0,endPos=null,dir=null,finalG=NaN,finalB=NaN,elapsedMinutes=null,drivingMinutes=null}){
- const entries=Array.isArray(log)?log:[],comparable=Number.isFinite(+(initialEstimate?.at))?entries.filter(x=>(+x.t||0)>=+initialEstimate.at):entries;
+ const entries=(Array.isArray(log)?log:[]).filter(x=>x?.inTrip!==false),comparable=Number.isFinite(+(initialEstimate?.at))?entries.filter(x=>(+x.t||0)>=+initialEstimate.at):entries;
  const actualSpend=comparable.reduce((a,x)=>a+costOf(x),0);
  const gplRefilled=comparable.filter(x=>x.f==='GPL').reduce((a,x)=>a+(+x.L||0),0);
  const petrolRefilled=comparable.filter(x=>x.f==='Benzina').reduce((a,x)=>a+(+x.L||0),0);
@@ -1344,7 +1356,7 @@ function summarizeTrip({log,initialEstimate,endOdo,startOdo,startPos=0,endPos=nu
 
 function recordDistanceCheck(odo,pos){
  const value=Number(odo);if(!Number.isFinite(value)||value<=0)return null;
- const previous=[...(S.log||[])].reverse().find(x=>Number.isFinite(+x.odo)&&Number.isFinite(+x.pos));
+ const previous=[...(S.log||[])].reverse().find(x=>x?.inTrip!==false&&Number.isFinite(+x.odo)&&Number.isFinite(+x.pos));
  if(!previous)return null;
  const odometerKm=value-(+previous.odo),routeKm=(+pos||0)-(+previous.pos||0);
  if(odometerKm<0||routeKm<0||odometerKm>3000||routeKm>3000)return null;
@@ -1642,7 +1654,7 @@ async function syncCloudNow(){
    snaps.forEach((snap,i)=>{remoteDocs[names[i]]=snap.exists?snap.data():null;if(snap.exists)times.push(Number(snap.data().updatedAt)||0)});
    const remoteExists=snaps.some(x=>x.exists),remoteUpdatedAt=Math.max(0,...times);
    const remoteState=cloudJoinDocs(remoteDocs);
-   const activeTrip=state=>!!(state?.log?.length||state?.trip?.initialEstimate||Number(state?.trip?.pos)>0||Number(state?.trip?.g)>0||Number(state?.trip?.b)>0);
+   const activeTrip=state=>isJourneyInProgress(state);
    const hasCustomSettings=state=>Object.keys(DEF).some(k=>Number(state?.set?.[k])!==Number(DEF[k]));
    const localHasTrip=activeTrip(startState),remoteHasTrip=activeTrip(remoteState);
    const localCustom=hasCustomSettings(startState),remoteCustom=hasCustomSettings(remoteState);
@@ -1929,14 +1941,14 @@ function renderInfo(){
 /* I campi del Piano restano bozze finché l'utente non preme Calcola.
    render() e le sincronizzazioni cloud non devono sovrascriverli. */
 const PLAN_DRAFT_IDS=['ig','ib','ip','im','io'];
-function markPlanDraft(id){const el=$('#'+id);if(el)el.dataset.dirty='1';}
+function markPlanDraft(id){const el=$('#'+id);if(el)el.dataset.dirty='1';renderTripLifecycle();}
 function clearRoutePositionDraft(){const el=$('#ip');if(el)delete el.dataset.dirty;}
 function clearPlanDrafts(){PLAN_DRAFT_IDS.forEach(id=>{const el=$('#'+id);if(el)delete el.dataset.dirty;});}
 function setPlanValue(id,value){const el=$('#'+id);if(!el)return;if(el.dataset.dirty==='1'||document.activeElement===el)return;el.value=value??'';}
 function localDateTimeValue(date=new Date()){return new Date(+date-date.getTimezoneOffset()*60000).toISOString().slice(0,16);}
 let departureManuallySet=false,lastForegroundRefresh=0;
 function refreshAutomaticDeparture(){
- if(departureManuallySet||document.hidden||Date.now()-lastForegroundRefresh<1200)return;
+ if(isJourneyInProgress()||departureManuallySet||document.hidden||Date.now()-lastForegroundRefresh<1200)return;
  lastForegroundRefresh=Date.now();
  const input=$('#idt'),value=localDateTimeValue();
  if(input&&input.value!==value){input.value=value;invalidatePlan();if(String($('#ig')?.value||'').trim())calc();}
@@ -1956,22 +1968,22 @@ function calc(){
  const startOdo=optNum($('#io').value);if(Number.isFinite(startOdo)&&startOdo>0)t.startOdo=startOdo;
  if(!(g>0)){$('#res').innerHTML='<div class="card er">Inserisci i km GPL residui visualizzati dal cruscotto.</div>';return}
  t.g=g;
- if(!Number.isFinite(Number(t.departureAt))||Number(t.departureAt)<=0){const plannedDeparture=parseLocalDateTime($('#idt')?.value);if(Number.isFinite(plannedDeparture)&&plannedDeparture>0)t.departureAt=plannedDeparture;}
- clearPlanDrafts();const last=S.rd[S.rd.length-1],seg=S.log.filter(x=>x.k==='r').length;
- if(!last||last.g!==g||last.pos!==t.pos)S.rd.push({t:Date.now(),pos:t.pos,g,b:t.b,seg});learnDashFactor();save();show();
+ if(!isJourneyInProgress()){const plannedDeparture=parseLocalDateTime($('#idt')?.value);t.planDepartureAt=Number.isFinite(plannedDeparture)&&plannedDeparture>0?plannedDeparture:null;}
+ clearPlanDrafts();
+ if(isJourneyInProgress()){const last=S.rd[S.rd.length-1],seg=S.log.filter(x=>x.k==='r'&&x.inTrip!==false).length;if(!last||last.g!==g||last.pos!==t.pos)S.rd.push({t:Date.now(),pos:t.pos,g,b:t.b,seg});learnDashFactor();}
+ save();show();
 }
 function mapsDirectionsUrl(station){
  const dest=[station.name,station.ramo,hasNum(station.km)?`km ${station.km}`:'',station.dir==='GN'?'direzione Napoli':'direzione Genova','Italia'].filter(Boolean).join(' ');
  return 'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode=driving';
 }
 function estimateForPlan(P,t,s){
- if(!P||P.impossible)return null;
- const routeKm=Math.max(0,routeTotal(t.dir)-t.pos),petrolKm=Math.min(routeKm,Math.max(0,+P.br||0)),gplKm=Math.max(0,routeKm-petrolKm);
- return{at:Date.now(),spend:P.spend,startPos:t.pos,routeKm,stops:P.stops.length,plannedDepartureAt:Number(t.departureAt)||null,
+ const available=!!(P&&!P.impossible),routeKm=Math.max(0,routeTotal(t.dir)-t.pos),petrolKm=available?Math.min(routeKm,Math.max(0,+P.br||0)):0,gplKm=available?Math.max(0,routeKm-petrolKm):null;
+ return{at:Date.now(),spend:available?P.spend:null,startPos:t.pos,routeKm,stops:available?P.stops.length:null,planAvailable:available,plannedDepartureAt:Number(t.planDepartureAt||t.departureAt)||null,
   g:+t.g||0,b:Number.isFinite(+t.b)?+t.b:null,hasStartB:Number.isFinite(+t.b),margin:t.m,dir:t.dir,
   cons:s.cons,consB:s.consB,c:s.c,averageSpeedKmh:s.v,
-  estimatedGplLitres:+(gplKm*s.cons*(1+t.m)/100).toFixed(2),
-  estimatedPetrolLitres:+(petrolKm*s.consB*(1+t.m)/100).toFixed(2),estimatedPetrolKm:+petrolKm.toFixed(1),estimatedGplKm:+gplKm.toFixed(1)};
+  estimatedGplLitres:gplKm===null?null:+(gplKm*s.cons*(1+t.m)/100).toFixed(2),
+  estimatedPetrolLitres:available?+(petrolKm*s.consB*(1+t.m)/100).toFixed(2):null,estimatedPetrolKm:available?+petrolKm.toFixed(1):null,estimatedGplKm:gplKm===null?null:+gplKm.toFixed(1)};
 }
 function netCostHtml(P){
  const L=Math.max(0,P.residualL).toFixed(1).replace('.',','),pen=P.stopPenalty>0?` + penalità soste ${eu(P.stopPenalty)}`:'';
@@ -2030,9 +2042,46 @@ function show(){
   recommended:selectedStop?{id:selectedStop.s.id,name:selectedStop.s.name,distance:selectedStop.distance,price:selectedStop.s.gpl,
    litres:selectedStop.L,cost:selectedStop.L*selectedStop.s.gpl,arrivalDash:Number(selectedStop.arr||0)*s.c,arrivalB:null,usesPetrolFallback:!rec.best}:null,
   routeSpend:planUsed?planUsed.spend:null,routeStops:planUsed?planUsed.stops.length:null};
- const laterRefuels=S.trip.initialEstimate&&S.log.some(x=>(+x.t||0)>S.trip.initialEstimate.at);
- if(!S.trip.initialEstimate||!laterRefuels){S.trip.initialEstimate=planUsed?estimateForPlan(planUsed,t,s):null;}
- save();
+ const snapshot=estimateForPlan(planUsed,t,s);
+ if(isJourneyInProgress()){if(!S.trip.initialEstimate)S.trip.initialEstimate={...snapshot,at:Number(S.trip.startedAt)||Date.now()};S.trip.planPreview=null;}
+ else{S.trip.planPreview=snapshot;S.trip.initialEstimate=null;}
+ save();renderTripLifecycle();
+}
+function renderTripLifecycle(){
+ const trip=S?.trip||{},active=isJourneyInProgress(),pendingEdits=PLAN_DRAFT_IDS.some(id=>$('#'+id)?.dataset.dirty==='1'),status=$('#tripLifecycleStatus'),start=$('#startTrip'),panelTitle=$('#tripPanelTitle'),closeDetails=$('#tripCloseDetails'),message=$('#noActiveTrip');
+ if(status){
+  if(active){const started=Number(trip.startedAt)||Number(trip.initialEstimate?.at);status.innerHTML=`<b class="good">● VIAGGIO IN CORSO</b>${started?` · partito alle ${hm(started)}`:''}`;}
+  else if(trip.planPreview&&pendingEdits){status.innerHTML='<b class="wa">● DATI MODIFICATI</b> · ricalcola il piano prima di avviare il viaggio.';}
+  else if(trip.planPreview){status.innerHTML='<b class="good">● PIANO PRONTO</b> · non hai ancora avviato il viaggio.';}
+  else status.textContent='Piano in preparazione. Calcola la sosta, poi avvia il viaggio quando parti davvero.';
+ }
+ if(start){start.hidden=active;start.disabled=active||!trip.planPreview||!(Number(trip.g)>0)||pendingEdits;start.title=pendingEdits?'Hai modificato i dati: ricalcola il piano prima di avviare il viaggio.':'';}
+ if(panelTitle)panelTitle.textContent=active?'Viaggio in corso':'Viaggio non avviato';
+ if(closeDetails)closeDetails.hidden=!active;
+ const refuelMode=$('#rt');if(refuelMode)refuelMode.value=active?'v':'p';
+ if(message){message.hidden=active;message.textContent=pendingEdits?'Hai modificato i dati dopo l’ultimo calcolo: premi “Calcola / aggiorna il piano” prima di avviare.':trip.planPreview?'Il piano è pronto. Per iniziare a registrare il viaggio, torna in Piano e premi “Avvia il viaggio”.':'Calcolare o stampare il piano non avvia la sessione. I rifornimenti “Prima della partenza” non attivano il viaggio.';}
+}
+function activateJourneyState(trip,settings=S.set,now=Date.now()){
+ if(!trip||trip.status==='active'||!trip.planPreview||!(Number(trip.g)>0))return false;
+ const preview=trip.planPreview;
+ trip.status='active';trip.startedAt=now;trip.departureAt=now;trip.arrivalAt=null;trip.planDepartureAt=null;
+ const averageSpeed=Number(preview.averageSpeedKmh||settings?.v);
+ trip.expectedDriveMinutes=Number.isFinite(averageSpeed)&&averageSpeed>0?Math.round(Number(preview.routeKm||0)/averageSpeed*60):null;
+ trip.initialEstimate={...preview,at:now,startedAt:now,plannedDepartureAt:now};trip.planPreview=null;trip.legacyPlanNeedsStart=false;
+ return true;
+}
+function startJourney(){
+ if(isJourneyInProgress()){alert('Il viaggio risulta già in corso.');return false}
+ const trip=S.trip||{};
+ if(!trip.planPreview||!(Number(trip.g)>0)){alert('Prima calcola il piano inserendo i chilometri GPL residui.');return false}
+ if(PLAN_DRAFT_IDS.some(id=>$('#'+id)?.dataset.dirty==='1')){alert('Hai modificato uno o più dati del Piano dopo l’ultimo calcolo. Premi “Calcola / aggiorna il piano” prima di avviare il viaggio.');return false}
+ if(!confirm('Avviare il viaggio adesso? Da questo momento i rifornimenti in viaggio e i dati raccolti saranno associati alla sessione. Il piano potrà comunque essere ricalcolato durante il percorso.'))return false;
+ const now=Date.now();if(!activateJourneyState(trip,S.set,now)){alert('Il piano non è più valido. Ricalcolalo prima di avviare il viaggio.');return false;}
+ const odo=optNum($('#io')?.value);if(Number.isFinite(odo)&&odo>0)trip.startOdo=odo;
+ const seg=S.log.filter(x=>x.k==='r'&&x.inTrip!==false).length;
+ const last=S.rd[S.rd.length-1];if(!last||Number(last.g)!==Number(trip.g)||Number(last.pos)!==Number(trip.pos))S.rd.push({t:now,pos:Number(trip.pos)||0,g:Number(trip.g)||0,b:Number(trip.b)||0,seg});
+ departureManuallySet=true;if($('#idt'))$('#idt').value=localDateTimeValue(new Date(now));
+ save();render();tab('piano');renderTripLifecycle();return true;
 }
 function updateRegPrice(){
  const L=num($('#rl').value),tot=num($('#rtot').value),p=L>0&&tot>0?tot/L:NaN;
@@ -2174,16 +2223,17 @@ function saveTripSurvey(){
 }
 
 function regView(){
- const cancelButton=$('#cancelTrip');if(cancelButton)cancelButton.hidden=!isJourneyInProgress();
- const cancelHint=$('#cancelTripHint');if(cancelHint)cancelHint.hidden=!isJourneyInProgress();
- const L=S.log,sp=L.reduce((s,x)=>s+costOf(x),0),lg=L.filter(x=>x.f==='GPL').reduce((s,x)=>s+x.L,0);
+ const journeyActive=isJourneyInProgress(),cancelButton=$('#cancelTrip');if(cancelButton)cancelButton.hidden=!journeyActive;
+ const cancelHint=$('#cancelTripHint');if(cancelHint)cancelHint.hidden=!journeyActive;
+ const allLogs=Array.isArray(S.log)?S.log:[],L=allLogs.filter(x=>x.inTrip!==false),preDepartureLogs=allLogs.filter(x=>x.inTrip===false),sp=L.reduce((s,x)=>s+costOf(x),0);
  const t=S.trip,totGPL=L.filter(x=>x.f==='GPL').reduce((a,x)=>a+(+x.L||0),0),totB=L.filter(x=>x.f==='Benzina').reduce((a,x)=>a+(+x.L||0),0),weightedGPL=totGPL>0?L.filter(x=>x.f==='GPL').reduce((a,x)=>a+(+x.L||0)*(+x.p||0),0)/totGPL:null,comparisonSpend=t.initialEstimate?L.filter(x=>(+x.t||0)>=t.initialEstimate.at).reduce((a,x)=>a+costOf(x),0):sp;
- $('#sum').innerHTML=`<table><tr><td>Spesa rifornimenti registrata</td><td><b>${eu(sp)}</b></td></tr><tr><td>Spesa dopo il preventivo iniziale (confronto)</td><td>${eu(comparisonSpend)}</td></tr><tr><td>GPL rifornito</td><td>${totGPL.toFixed(1).replace('.',',')} L</td></tr><tr><td>Benzina rifornita</td><td>${totB.toFixed(1).replace('.',',')} L</td></tr><tr><td>Prezzo medio GPL pagato</td><td>${weightedGPL!==null?p3(weightedGPL)+' €/L':'—'}</td></tr><tr><td>Posizione attuale</td><td>${Math.round(+t.pos||0)} km dal via</td></tr><tr><td>Autonomia GPL stimata</td><td>${Math.round(+t.g||0)} km</td></tr><tr><td>Autonomia benzina stimata</td><td>${Math.round(+t.b||0)} km</td></tr><tr><td>Fattore cruscotto appreso</td><td>${S.set.c.toFixed(2).replace('.',',')}</td></tr></table>`;
- $('#log').innerHTML=L.map(x=>`<div class="r"><div>${esc(x.f)} · ${x.L} L<small>${new Date(x.t).toLocaleString('it-IT')} · ${esc(x.w)}${Number.isFinite(+x.odo)?' · odometro '+x.odo+' km':''}</small></div><div class="pr">${eu(costOf(x))}<small>${p3(x.p)} €/L</small></div></div>`).join('');
+ $('#sum').innerHTML=journeyActive?`<table><tr><td>Spesa rifornimenti registrata</td><td><b>${eu(sp)}</b></td></tr><tr><td>Spesa dopo il preventivo iniziale (confronto)</td><td>${eu(comparisonSpend)}</td></tr><tr><td>GPL rifornito</td><td>${totGPL.toFixed(1).replace('.',',')} L</td></tr><tr><td>Benzina rifornita</td><td>${totB.toFixed(1).replace('.',',')} L</td></tr><tr><td>Prezzo medio GPL pagato</td><td>${weightedGPL!==null?p3(weightedGPL)+' €/L':'—'}</td></tr><tr><td>Posizione attuale</td><td>${Math.round(+t.pos||0)} km dal via</td></tr><tr><td>Autonomia GPL stimata</td><td>${Math.round(+t.g||0)} km</td></tr><tr><td>Autonomia benzina stimata</td><td>${Math.round(+t.b||0)} km</td></tr><tr><td>Fattore cruscotto appreso</td><td>${S.set.c.toFixed(2).replace('.',',')}</td></tr></table>`:'<small>Non c’è un viaggio attivo. I dati del Piano sono soltanto una simulazione finché non premi «Avvia il viaggio».</small>';
+ const activeLogHtml=L.map(x=>`<div class="r"><div>${esc(x.f)} · ${x.L} L<small>${new Date(x.t).toLocaleString('it-IT')} · ${esc(x.w)}${Number.isFinite(+x.odo)?' · odometro '+x.odo+' km':''}</small></div><div class="pr">${eu(costOf(x))}<small>${p3(x.p)} €/L</small></div></div>`).join('');
+ const preLogHtml=preDepartureLogs.length?`<div class="predeparture-log"><b>Rifornimenti prima della partenza (esclusi dal viaggio)</b>${preDepartureLogs.map(x=>`<div class="r"><div>${esc(x.f)} · ${Number(x.L||0).toFixed(2)} L<small>${new Date(x.t).toLocaleString('it-IT')} · ${esc(x.w||'Altro / casa')}</small></div><div class="pr">${eu(costOf(x))}<small>${p3(x.p)} €/L</small></div></div>`).join('')}</div>`:'';
+ $('#log').innerHTML=(journeyActive?activeLogHtml:'')+preLogHtml;
  const tripTotal=routeTotal(S.trip.dir),a=dirSt(S.trip.dir).filter(x=>priceOK(x.gpl)),k=tripTotal*S.set.cons/100*(1+S.trip.m);
  if(a.length){const mn=Math.min(...a.map(x=>x.gpl)),av=avg(a);$('#prev').innerHTML=`<b>${eu(k*mn)} – ${eu(k*av)}</b><small>${tripTotal.toFixed(1).replace('.',',')} km a ${S.set.cons} L/100 km con margine ${Math.round(S.trip.m*100)}%, tra l'area con prezzo più basso (${p3(mn)}) e la media delle aree con prezzo. Pedaggio escluso.</small>`}
  else $('#prev').innerHTML='<small>Inserisci o importa almeno un prezzo GPL per ottenere il preventivo.</small>';
- const journeyActive=isJourneyInProgress();
  const history=S.trips.map((x,index)=>({x,index})).reverse();
  const historyHtml=history.length?history.map(({x,index})=>{
   const surveyed=surveyIsComplete(x.survey),delay=x.delayAssessment?.delayed===true;
@@ -2192,6 +2242,7 @@ function regView(){
   return `<div class="history-trip history-trip-expanded"><div class="history-trip-main"><b>${esc(x.date||'Viaggio')} · ${x.dir==='GN'?'Genova → Napoli':'Napoli → Genova'}</b><small>${Math.round(x.actualKm??x.routeKm??routeTotal(x.dir))} km · ${eu(x.actualSpend??x.sp??0)}${elapsed} · ${esc(status)}${delay?' · <span class="wa">durata oltre previsione</span>':''}</small></div><div class="history-trip-actions"><button type="button" class="trip-survey-btn" data-trip-survey="${esc(x.id||tripArchiveId(x,index))}">${x.survey||x.surveyDraft?'Modifica dati':'Completa dati'}</button><button type="button" class="delete-trip" data-delete-trip="${index}" ${journeyActive?'disabled title="Chiudi o annulla prima il viaggio attivo"':''}>Elimina</button></div></div>`;
  }).join(''):'<small>Nessun viaggio archiviato.</small>';
  $('#prev').innerHTML+=`<div class="history-wrap"><b>Storico viaggi (${S.trips.length})</b><small>Puoi compilare o correggere i dettagli anche dopo giorni. I dati del questionario vengono salvati insieme al viaggio e sincronizzati con Firebase; la cancellazione del viaggio rimuove anche queste informazioni.</small>${historyHtml}<button type="button" class="delete-trip delete-all-trips" data-delete-all-travel ${journeyActive?'disabled title="Chiudi o annulla prima il viaggio attivo"':''}>Elimina tutto lo storico e l’apprendimento</button>${journeyActive?'<small class="wa">Per cancellare lo storico, prima chiudi o annulla il viaggio attivo.</small>':''}</div>`;
+ renderTripLifecycle();
 }
 function tab(n){$$('.tab').forEach(x=>x.hidden=x.id!=='t-'+n);$$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===n))}
 let priceEditTarget=null;
@@ -2347,10 +2398,10 @@ function init(){
   editingTripSurveyId=null;
  });
  const versionLabel=$('#appVersion');if(versionLabel)versionLabel.textContent='v'+APP_VERSION;
- $('#idt').value=localDateTimeValue();departureManuallySet=false;
+ $('#idt').value=localDateTimeValue();departureManuallySet=false;$('#rt').value=isJourneyInProgress()?'v':'p';
  $$('nav button').forEach(b=>b.onclick=()=>{tab(b.dataset.t);render()});
- $$('#dirs button').forEach(b=>b.onclick=()=>{S.trip.dir=b.dataset.d;S.trip.pos=0;S.trip.bEstimateConfirmed=false;clearRoutePositionDraft();S.trip.lastPlan=null;S.trip.initialEstimate=null;S.trip.startOdo=null;save();$('#res').innerHTML='';render()});
- $('#go').onclick=calc;$('#printPreTrip')?.addEventListener('click',printPreTripReport);
+ $$('#dirs button').forEach(b=>b.onclick=()=>{if(isJourneyInProgress()){alert('Non puoi cambiare tratta mentre il viaggio è in corso. Chiudi o annulla prima la sessione.');return}S.trip.dir=b.dataset.d;S.trip.pos=0;S.trip.status='planned';S.trip.startedAt=null;S.trip.planPreview=null;S.trip.planDepartureAt=null;S.trip.departureAt=null;S.trip.bEstimateConfirmed=false;clearRoutePositionDraft();S.trip.lastPlan=null;S.trip.initialEstimate=null;S.trip.startOdo=null;save();$('#res').innerHTML='';render()});
+ $('#go').onclick=calc;$('#startTrip')?.addEventListener('click',startJourney);$('#printPreTrip')?.addEventListener('click',printPreTripReport);
  $('#confirmPetrolEstimate')?.addEventListener('change',e=>{S.trip.bEstimateConfirmed=e.target.checked===true;save();invalidatePlan();});$('#idt').addEventListener('input',()=>{departureManuallySet=true;invalidatePlan()});$('#idt').addEventListener('change',()=>{departureManuallySet=true;invalidatePlan()});
  PLAN_DRAFT_IDS.forEach(id=>{const el=$('#'+id);el.addEventListener('input',()=>markPlanDraft(id));el.addEventListener('change',()=>{markPlanDraft(id);invalidatePlan()})});
  $('#sets').addEventListener('input',e=>{if(e.target.matches('input[data-k]'))e.target.dataset.dirty='1'});
@@ -2407,34 +2458,36 @@ function init(){
  $('#sets').onchange=e=>{const k=e.target.dataset.k;if(k){const n=num(e.target.value),lim=LIMITS[k];if(Number.isFinite(n)&&n>=lim[0]&&n<=lim[1]){S.set[k]=n;if(['tankB','levelB','consB'].includes(k))S.trip.bEstimateConfirmed=false;if(k==='cons'||k==='consB'||k==='c')S.learn.manualOverride[k]=true;const current=$(`#sets input[data-k="${k}"]`);if(current)delete current.dataset.dirty;save();invalidatePlan();render()}else{alert(`Valore non valido: per ${LAB[k]} usa un numero tra ${lim[0]} e ${lim[1]}.`);render()}}};
  $('#rw').onchange=updateRegPrice;$('#rl').oninput=updateRegPrice;$('#rtot').oninput=updateRegPrice;$('#rf').onchange=updateRegPrice;
  $('#applyLearned').onclick=()=>{['GPL','Benzina'].forEach(f=>{const key=f==='GPL'?'cons':'consB',v=learnedValue(f);if((S.learn.samples[f]||[]).length>=2&&v){S.set[key]=+v.toFixed(2);S.learn.manualOverride[key]=false;if(f==='Benzina')S.trip.bEstimateConfirmed=false}});const dashV=median((S.learn.dashboardSamples||[]).slice(-7).map(x=>x.ratio));if((S.learn.dashboardSamples||[]).length>=3&&dashV){S.set.c=+dashV.toFixed(2);S.learn.manualOverride.c=false}save();invalidatePlan();render();alert('Parametri appresi dai tuoi dati applicati al profilo Sandero.')};
- $('#res').onclick=e=>{const b=e.target.closest('[data-record-stop]');if(!b)return;const id=b.dataset.recordStop,strategy=b.dataset.planChoice||'price';tab('reg');render();$('#rw').value=id;$('#rf').value='GPL';$('#rt').value='v';const area=S.st.find(x=>String(x.id)===String(id));const opts=area?{dir:S.trip.dir,pos:S.trip.pos,g:(+S.trip.g||0)/Math.max(.1,S.set.c),b:S.trip.b,m:S.trip.m,dep:depT()}:null;const recommendation=opts?recommendNextStop(opts):null;const pick=recommendation?.candidates.find(x=>String(x.s.id)===String(id));const routePlan=pick?(strategy==='optimal'?plan(opts):plan({...opts,firstStopId:id})):null;const planned=routePlan&&!routePlan.impossible?routePlan.stops.find(x=>String(x.s.id)===String(id)):null;if(pick){$('#rl').value=(planned?planned.L:pick.refill).toFixed(1);const arrival=pick.arrivalRange;S.trip.lastPlan={at:Date.now(),dir:S.trip.dir,pos:S.trip.pos,dashG:+S.trip.g||0,dashB:+S.trip.b||0,correctedG:(+S.trip.g||0)/Math.max(.1,S.set.c),margin:S.trip.m,safeKm:recommendation.safeKm,recommended:{id:pick.s.id,name:pick.s.name,distance:pick.distance,price:pick.s.gpl,litres:planned?.L??pick.refill,cost:(planned?.L??pick.refill)*pick.s.gpl,arrivalDash:arrival*S.set.c,arrivalB:+S.trip.b>0?Math.max(0,+S.trip.b-Math.max(0,pick.distance*(1+S.trip.m)-((+S.trip.g||0)/Math.max(.1,S.set.c)))):null},routeSpend:routePlan&&!routePlan.impossible?routePlan.spend:null,routeStops:routePlan&&!routePlan.impossible?routePlan.stops.length:null};const laterRefuels=S.trip.initialEstimate&&S.log.some(x=>(+x.t||0)>S.trip.initialEstimate.at);if(!S.trip.initialEstimate||!laterRefuels)S.trip.initialEstimate=routePlan&&!routePlan.impossible?estimateForPlan(routePlan,S.trip,S.set):null;save()}$('#rtot').value='';$('#rg').value='';$('#rb').value='';$('#rga').value='';$('#rba').value='';$('#rodo').value='';$('#rkmFuel').value='';$('#rfull').checked=false;updateRegPrice();tab('reg')};
- $('#rs').onclick=()=>{const L=num($('#rl').value),total=num($('#rtot').value),p=total/L,f=$('#rf').value,x=S.st.find(s=>String(s.id)===$('#rw').value),inTrip=$('#rt').value==='v';if(!(L>0&&total>0&&priceOK(p))){alert('Inserisci i litri erogati e il totale pagato. Il prezzo effettivo al litro deve risultare tra 0,300 e 3,000 €/L.');return}
+ $('#res').onclick=e=>{const b=e.target.closest('[data-record-stop]');if(!b)return;const id=b.dataset.recordStop,strategy=b.dataset.planChoice||'price';tab('reg');render();$('#rw').value=id;$('#rf').value='GPL';$('#rt').value=isJourneyInProgress()?'v':'p';const area=S.st.find(x=>String(x.id)===String(id));const opts=area?{dir:S.trip.dir,pos:S.trip.pos,g:(+S.trip.g||0)/Math.max(.1,S.set.c),b:S.trip.b,m:S.trip.m,dep:depT()}:null;const recommendation=opts?recommendNextStop(opts):null;const pick=recommendation?.candidates.find(x=>String(x.s.id)===String(id));const routePlan=pick?(strategy==='optimal'?plan(opts):plan({...opts,firstStopId:id})):null;const planned=routePlan&&!routePlan.impossible?routePlan.stops.find(x=>String(x.s.id)===String(id)):null;if(pick){$('#rl').value=(planned?planned.L:pick.refill).toFixed(1);const arrival=pick.arrivalRange;S.trip.lastPlan={at:Date.now(),dir:S.trip.dir,pos:S.trip.pos,dashG:+S.trip.g||0,dashB:+S.trip.b||0,correctedG:(+S.trip.g||0)/Math.max(.1,S.set.c),margin:S.trip.m,safeKm:recommendation.safeKm,recommended:{id:pick.s.id,name:pick.s.name,distance:pick.distance,price:pick.s.gpl,litres:planned?.L??pick.refill,cost:(planned?.L??pick.refill)*pick.s.gpl,arrivalDash:arrival*S.set.c,arrivalB:+S.trip.b>0?Math.max(0,+S.trip.b-Math.max(0,pick.distance*(1+S.trip.m)-((+S.trip.g||0)/Math.max(.1,S.set.c)))):null},routeSpend:routePlan&&!routePlan.impossible?routePlan.spend:null,routeStops:routePlan&&!routePlan.impossible?routePlan.stops.length:null};if(isJourneyInProgress()){const laterRefuels=S.trip.initialEstimate&&S.log.some(x=>x.inTrip!==false&&(+x.t||0)>S.trip.initialEstimate.at);if(!S.trip.initialEstimate||!laterRefuels)S.trip.initialEstimate=estimateForPlan(routePlan&&!routePlan.impossible?routePlan:null,S.trip,S.set)}else{S.trip.planPreview=null;S.trip.initialEstimate=null}save()}$('#rtot').value='';$('#rg').value='';$('#rb').value='';$('#rga').value='';$('#rba').value='';$('#rodo').value='';$('#rkmFuel').value='';$('#rfull').checked=false;updateRegPrice();tab('reg')};
+ $('#rs').onclick=()=>{const L=num($('#rl').value),total=num($('#rtot').value),p=total/L,f=$('#rf').value,x=S.st.find(s=>String(s.id)===$('#rw').value),requestedInTrip=$('#rt').value==='v',inTrip=isJourneyInProgress();if(!(L>0&&total>0&&priceOK(p))){alert('Inserisci i litri erogati e il totale pagato. Il prezzo effettivo al litro deve risultare tra 0,300 e 3,000 €/L.');return}
   const t=S.trip,oldPos=t.pos,odo=optNum($('#rodo').value),isFull=$('#rfull').checked,arrivalG=optNum($('#rga').value),arrivalB=optNum($('#rba').value),quote=x&&priceOK(x.gpl)?+x.gpl:null;
   const actualPos=inTrip&&x?Math.max(oldPos,+x.d||oldPos):oldPos;
-  const segmentBefore=S.log.filter(z=>z.k==='r').length;
+  const segmentBefore=S.log.filter(x=>x.k==='r'&&x.inTrip!==false).length;
   if(inTrip&&arrivalG>0){S.rd.push({t:Date.now(),pos:actualPos,g:arrivalG,b:arrivalB>0?arrivalB:0,seg:segmentBefore,kind:'arrival-before-refuel'});learnDashFactor()}
-  const comparison=f==='GPL'?makeRefuelComparison(t.lastPlan,{fuel:f,litres:L,total,paidPrice:p,station:x,actualArrivalG:arrivalG,actualArrivalB:arrivalB}):null;
-  const distanceCheck=recordDistanceCheck(odo,actualPos);
+  const comparison=f==='GPL'&&inTrip?makeRefuelComparison(t.lastPlan,{fuel:f,litres:L,total,paidPrice:p,station:x,actualArrivalG:arrivalG,actualArrivalB:arrivalB}):null;
+  const distanceCheck=inTrip?recordDistanceCheck(odo,actualPos):null;
   const petrolBefore=Number(t.b)||0;const projected=projectAfterRefuel(t,{fuel:f,L,station:x,inTrip,cons:S.set.cons,consB:S.set.consB,c:S.set.c,m:t.m,reserveG:S.set.res,gBefore:arrivalG,bBefore:arrivalB,gAfter:optNum($('#rg').value),bAfter:optNum($('#rb').value)});
   const fillResult=recordFullFill(f,L,odo,isFull,optNum($('#rkmFuel').value));
-  const logItem={t:Date.now(),k:'r',f,L,p,total,w:x?x.name:'Altro / casa',pos:actualPos,odo:Number.isFinite(odo)?odo:null,full:isFull,quote,comparison:comparison?comparison.t:null,odometerDelta:distanceCheck?.odometerKm??null,routeDelta:distanceCheck?.routeKm??null};
+  const logItem={t:Date.now(),k:'r',f,L,p,total,w:x?x.name:'Altro / casa',pos:actualPos,odo:Number.isFinite(odo)?odo:null,full:isFull,quote,comparison:comparison?comparison.t:null,odometerDelta:distanceCheck?.odometerKm??null,routeDelta:distanceCheck?.routeKm??null,inTrip,phase:inTrip?'journey':'pre-departure'};
   S.log.push(logItem);t.pos=projected.pos;t.g=projected.g;t.b=projected.b;if(f==='Benzina'||Math.abs((+projected.b||0)-petrolBefore)>.5)t.bAuto=false;
   if(comparison){S.learn.comparisons.push(comparison);S.learn.comparisons=S.learn.comparisons.slice(-100)}
   if(x&&f==='GPL'){const stamp=Date.now();recordPriceObservation(x,p,stamp,'prezzo pagato da te','user');x.gpl=p;x.ts=stamp;x.src='prezzo pagato da te';x.priceOwner='user';}
-  if(Number.isFinite(+num($('#rg').value))&&num($('#rg').value)>0){S.rd.push({t:Date.now(),pos:t.pos,g:t.g,b:t.b,seg:S.log.filter(z=>z.k==='r').length});learnDashFactor()}
+  if(inTrip&&Number.isFinite(+num($('#rg').value))&&num($('#rg').value)>0){S.rd.push({t:Date.now(),pos:t.pos,g:t.g,b:t.b,seg:S.log.filter(z=>z.k==='r'&&z.inTrip!==false).length});learnDashFactor()}
+  const preTripMessage=requestedInTrip&&!inTrip?'Rifornimento registrato prima della partenza: non avvia il viaggio. Quando parti davvero, calcola il piano e premi “Avvia il viaggio”.':'';
   t.lastPlan=null;
-  $('#learnHint').innerHTML=fillResult.message?`<small class="${fillResult.learned?'good':'hint'}">${esc(fillResult.message)}</small>`:'';
+  $('#learnHint').innerHTML=[preTripMessage,fillResult.message].filter(Boolean).map((message,i)=>`<small class="${i===1&&fillResult.learned?'good':'hint'}">${esc(message)}</small>`).join('');
   if(comparison){const lines=[];if(comparison.plannedDistance!==null&&comparison.actualDistance!==null)lines.push(`Sosta: prevista ${Math.round(comparison.plannedDistance)} km, effettiva ${Math.round(comparison.actualDistance)} km.`);if(comparison.plannedLitres!==null)lines.push(`Litri: previsti ${comparison.plannedLitres.toFixed(1)} L, inseriti ${L.toFixed(1)} L.`);if(comparison.listedPrice!==null){const effect=comparison.savingVsQuote;lines.push(`Prezzo: riferimento ${p3(comparison.listedPrice)} €/L, pagato ${p3(p)} €/L${effect!==null?` (${effect>=0?'risparmio':'in più'} ${eu(Math.abs(effect))} sul volume acquistato)`:''}.`)};if(comparison.arrivalGDelta!==null)lines.push(`Autonomia GPL all’arrivo: prevista ${Math.round(comparison.predictedArrivalG)} km, effettiva ${Math.round(comparison.actualArrivalG)} km.`);if(comparison.arrivalBDelta!==null)lines.push(`Autonomia benzina all’arrivo: prevista ${Math.round(comparison.predictedArrivalB)} km, effettiva ${Math.round(comparison.actualArrivalB)} km.`);$('#learnHint').innerHTML+=`<small class="hint">Confronto previsione / realtà: ${esc(lines.join(' '))}</small>`}
   clearPlanDrafts();$('#rl').value='';$('#rtot').value='';$('#rg').value='';$('#rb').value='';$('#rga').value='';$('#rba').value='';$('#rodo').value='';$('#rkmFuel').value='';$('#rfull').checked=false;save();invalidatePlan();render();tab('piano')};
  $('#end').onclick=()=>{
-  if((!S.log.length&&!S.trip.initialEstimate)||!confirm('Chiudere e archiviare il viaggio? Non devi compilare adesso il questionario: potrai richiamare questo viaggio dallo Storico e inserire o correggere con calma clima, occupanti, bagagli, soste e imprevisti.'))return;
+  if(!isJourneyInProgress()){alert('Non c’è un viaggio attivo. Calcola il piano e premi “Avvia il viaggio” quando parti davvero.');return}
+  if((!S.log.some(x=>x.inTrip!==false)&&!S.trip.initialEstimate)||!confirm('Chiudere e archiviare il viaggio? Non devi compilare adesso il questionario: potrai richiamare questo viaggio dallo Storico e inserire o correggere con calma clima, occupanti, bagagli, soste e imprevisti.'))return;
   const elapsedMinutes=parseDuration($('#endElapsed').value),drivingMinutes=parseDuration($('#endDriving').value);
   if(Number.isNaN(elapsedMinutes)||Number.isNaN(drivingMinutes)){alert('Inserisci i tempi nel formato ore:minuti, per esempio 07:35.');return}
   if(elapsedMinutes===0||drivingMinutes===0){alert('La durata deve essere maggiore di zero.');return}
   if(drivingMinutes!==null&&elapsedMinutes===null){alert('Per registrare il tempo di guida devi inserire anche il tempo totale trascorso.');return}
   if(drivingMinutes!==null&&drivingMinutes>elapsedMinutes){alert('Il tempo di guida non può superare il tempo totale trascorso.');return}
-  const endOdo=optNum($('#endOdo').value),finalG=optNum($('#endG').value),finalB=optNum($('#endB').value),startPos=S.trip.initialEstimate?.startPos??(S.log[0]?.pos||0),summary=summarizeTrip({log:S.log,initialEstimate:S.trip.initialEstimate,endOdo,startOdo:S.trip.startOdo,startPos,endPos:routeTotal(S.trip.dir),dir:S.trip.dir,finalG,finalB,elapsedMinutes,drivingMinutes});
-  summary.dir=S.trip.dir;summary.initialEstimate=S.trip.initialEstimate||null;summary.id=`trip-${Date.now()}-${S.trip.dir}-${S.trips.length}`;summary.archivedAt=Date.now();summary.departureAt=Number(S.trip.departureAt)||Number(S.trip.initialEstimate?.plannedDepartureAt)||null;summary.arrivalAt=summary.archivedAt;summary.expectedDriveMinutes=null;summary.drivingMinutesSource=drivingMinutes!==null?'end-form':'';summary.survey=null;summary.delayAssessment=null;S.trips.push(summary);S.log=[];S.rd=[];S.trip.pos=0;S.trip.g='';S.trip.b='';S.trip.bAuto=true;S.trip.bEstimateConfirmed=false;S.trip.bLevelPct=Number(S.set.levelB)||50;S.trip.bTankL=Number(S.set.tankB)||50;S.trip.bConsB=Number(S.set.consB)||5.7;S.trip.initialEstimate=null;S.trip.lastPlan=null;S.trip.startOdo=null;S.trip.departureAt=null;S.trip.expectedDriveMinutes=null;$('#endOdo').value='';$('#endG').value='';$('#endB').value='';$('#endElapsed').value='';$('#endDriving').value='';save();invalidatePlan();render()
+  const endOdo=optNum($('#endOdo').value),finalG=optNum($('#endG').value),finalB=optNum($('#endB').value),startPos=S.trip.initialEstimate?.startPos??(S.log.find(x=>x.inTrip!==false)?.pos||0),activeLogs=S.log.filter(x=>x.inTrip!==false),preDepartureLogs=S.log.filter(x=>x.inTrip===false),summary=summarizeTrip({log:activeLogs,initialEstimate:S.trip.initialEstimate,endOdo,startOdo:S.trip.startOdo,startPos,endPos:routeTotal(S.trip.dir),dir:S.trip.dir,finalG,finalB,elapsedMinutes,drivingMinutes});
+  summary.dir=S.trip.dir;summary.initialEstimate=S.trip.initialEstimate||null;summary.id=`trip-${Date.now()}-${S.trip.dir}-${S.trips.length}`;summary.archivedAt=Date.now();summary.startedAt=Number(S.trip.startedAt)||Number(S.trip.departureAt)||null;summary.departureAt=summary.startedAt||Number(S.trip.initialEstimate?.plannedDepartureAt)||null;summary.arrivalAt=summary.archivedAt;summary.expectedDriveMinutes=Number(S.trip.expectedDriveMinutes)||null;summary.drivingMinutesSource=drivingMinutes!==null?'end-form':'';summary.survey=null;summary.delayAssessment=null;summary.preDepartureRefuels=preDepartureLogs;S.trips.push(summary);S.log=[];S.rd=[];S.trip.pos=0;S.trip.g='';S.trip.b='';S.trip.bAuto=true;S.trip.bEstimateConfirmed=false;S.trip.bLevelPct=Number(S.set.levelB)||50;S.trip.bTankL=Number(S.set.tankB)||50;S.trip.bConsB=Number(S.set.consB)||5.7;S.trip.status='planned';S.trip.startedAt=null;S.trip.planPreview=null;S.trip.planDepartureAt=null;S.trip.initialEstimate=null;S.trip.lastPlan=null;S.trip.startOdo=null;S.trip.departureAt=null;S.trip.expectedDriveMinutes=null;$('#endOdo').value='';$('#endG').value='';$('#endB').value='';$('#endElapsed').value='';$('#endDriving').value='';$('#rt').value='p';save();invalidatePlan();render()
  };
  $('#csv').onclick=()=>{const cols=['data','carburante','litri','prezzo_eur_l','totale_eur','dove','contachilometri','pieno','prezzo_riferimento_eur_l','km_percorso_da_ultimo_rifornimento','km_contachilometri_da_ultimo_rifornimento','sosta_prevista','distanza_prevista_km','litri_previsti','autonomia_gpl_prevista_all_arrivo_km','autonomia_gpl_reale_all_arrivo_km','autonomia_benzina_prevista_all_arrivo_km','autonomia_benzina_reale_all_arrivo_km'];const rows=S.log.map(x=>{const c=S.learn.comparisons.find(y=>y.t===x.comparison);return[new Date(x.t).toISOString(),x.f,x.L,x.p,costOf(x),x.w,x.odo??'',x.full?'si':'no',x.quote??'',x.routeDelta??'',x.odometerDelta??'',c?.plannedStation??'',c?.plannedDistance??'',c?.plannedLitres??'',c?.predictedArrivalG??'',c?.actualArrivalG??'',c?.predictedArrivalB??'',c?.actualArrivalB??''].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')});const csv=[cols.join(';'),...rows].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rifornimenti-e-confronto-stime.csv';a.click();URL.revokeObjectURL(a.href)};
  tab('piano');render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});initCloud();

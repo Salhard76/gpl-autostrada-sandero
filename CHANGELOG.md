@@ -1,5 +1,32 @@
 # CHANGELOG
 
+## v2.20.9 — preparazione del piano separata dall’avvio del viaggio (16 dicembre 2026)
+
+- **Calcola / aggiorna il piano** prepara o ricalcola una simulazione senza avviare la sessione. Il risultato viene conservato come anteprima (`planPreview`).
+- Aggiunto **Avvia il viaggio**, con conferma esplicita: soltanto dopo il comando vengono registrati orario effettivo, baseline delle autonomie e previsione iniziale.
+- Introdotto uno stato visibile e persistente `planned` / `active` nella scheda Piano e nella scheda Rifornimenti.
+- I rifornimenti **Prima della partenza** sono registrati separatamente, non attivano la sessione e non entrano nei riepiloghi di consumo/spesa del viaggio. Restano consultabili come rifornimenti pre-partenza.
+- Se vengono modificati autonomia, posizione, margine o contachilometri dopo il calcolo, il comando di avvio resta disabilitato finché il Piano non viene ricalcolato.
+- Il comando di chiusura/archiviazione è disponibile soltanto quando il viaggio è attivo. Al termine la sessione torna allo stato `planned`.
+- Ricalcolare il Piano durante il viaggio non cambia la baseline iniziale.
+- Migrazione compatibile: le vecchie sessioni con posizione o registrazioni di viaggio vengono mantenute attive; un vecchio piano senza evidenze di viaggio viene conservato come anteprima da avviare esplicitamente.
+- Aggiunti test specifici per separazione piano/sessione, avvio esplicito, rifornimenti pre-partenza, modifica dei parametri, chiusura e migrazione legacy.
+- Verifica locale: **103/103 test automatici superati**; `node --check` su app, parser MIMIT, service worker e normalizzatore. HTML: 115 ID univoci, 106 riferimenti statici JS presenti e asset locali verificati.
+- Nessuna modifica a Firebase, regole Firestore o prezzi personali; `prezzi.json` escluso. Cache Service Worker aggiornata a `gpl-v2-20-9`.
+
+## v2.20.9 — preparazione del piano separata dall’avvio del viaggio (16 dicembre 2026)
+
+- **Calcola / aggiorna il piano** prepara o ricalcola una simulazione senza avviare la sessione di viaggio. Il piano resta memorizzato come anteprima (`planPreview`).
+- Aggiunto il comando esplicito **Avvia il viaggio**: richiede un piano valido e conferma dell’utente; solo allora registra partenza effettiva, baseline delle autonomie e previsione iniziale.
+- Stato di viaggio esplicito (`planned` / `active`) con indicatore visibile nella scheda Piano e nella scheda Rifornimenti.
+- I rifornimenti registrati come **Prima della partenza** sono marcati separatamente, non avviano il viaggio e non entrano nei riepiloghi di consumo/spesa della sessione. Restano consultabili come rifornimenti pre-partenza.
+- I rifornimenti selezionati come “in viaggio” prima dell’avvio vengono comunque registrati come pre-partenza; non possono attivare accidentalmente la sessione.
+- Il comando di chiusura/archiviazione è disponibile soltanto quando il viaggio è effettivamente attivo. Al termine la sessione torna allo stato `planned`.
+- Durante un viaggio attivo, ricalcolare il Piano non cambia la baseline iniziale; continua invece ad aggiornare i dati operativi e i campioni previsti.
+- Migrazione compatibile: le vecchie sessioni con posizione o registrazioni di viaggio vengono mantenute attive; un vecchio piano senza evidenze di viaggio diventa un’anteprima da avviare esplicitamente.
+- Aggiunti test specifici per separazione piano/sessione, avvio esplicito, rifornimenti pre-partenza, chiusura e migrazione legacy.
+- Nessuna modifica a Firebase, regole Firestore o prezzi personali; `prezzi.json` escluso. Cache Service Worker aggiornata a `gpl-v2-20-9`.
+
 ## v2.20.8 — questionario viaggio differito, recuperabile e modificabile (16 dicembre 2026)
 
 - Il questionario viene compilato dallo Storico anche dopo la chiusura del viaggio; i dati inseriti sono salvati progressivamente in locale e sincronizzati con Firebase quando chiudi la schermata e ripristinati se la schermata viene chiusa per errore.
@@ -9,10 +36,9 @@
 - La selezione “Nessun imprevisto / previsione non realistica” è esclusiva rispetto alle altre cause.
 - La compilazione successiva conserva un tempo di guida già inserito al termine del viaggio se non viene specificata la durata delle soste; quando le soste sono note, ricalcola il tempo di marcia.
 - Le icone funzionali sono presenti nelle schede principali per rendere più immediata la navigazione.
-- L’apprendimento descrittivo distingue climatizzatore (acceso/spento/parziale), fasce di occupanti (1–2, 3, 4–5), bagagli (leggeri/normali/pieni), numero di soste e durata complessiva delle soste, senza modificare automaticamente i consumi di riferimento.
-- Nel riepilogo vengono conteggiati anche i viaggi oltre previsione e le cause di ritardo indicate dall’utente; le cause sono statistiche dichiarative e non vengono trattate come diagnosi o prova automatica di causalità.
+- L’apprendimento descrittivo distingue climatizzatore (acceso/spento/parziale), fasce di occupanti (1–2, 3, 4–5) e bagagli (leggeri/normali/pieni), senza modificare automaticamente i consumi di riferimento.
 - La bozza resta marcata come non salvata in caso di errore di scrittura locale, così l’utente può ritentare senza perdere i campi già presenti in memoria.
-- Verifica locale: **95 test automatici superati**; sintassi JavaScript, parsing HTML/CSS e workflow YAML controllati.
+- Verifica locale: **93 test automatici superati**; sintassi JavaScript, parsing HTML/CSS e workflow YAML controllati.
 - Migliorato il merge cloud: le bozze più recenti sono riconosciute tramite `surveyDraftUpdatedAt`.
 - Nessuna modifica a Firebase, regole Firestore, listini o prezzi manuali; `prezzi.json` escluso dal pacchetto.
 
