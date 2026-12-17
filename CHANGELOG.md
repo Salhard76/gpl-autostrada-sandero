@@ -1,3 +1,9 @@
+## v2.21.3 — correzione avvio per inizializzazione road (17 dicembre 2026)
+
+- Risolto l'errore bloccante `Cannot access 'road' before initialization`: `road()` è ora una function declaration disponibile durante `load()` e le migrazioni iniziali.
+- Nessuna modifica allo schema o alle chiavi di archiviazione e nessuna operazione di cancellazione. Al primo avvio può completarsi la migrazione già prevista delle progressive delle aree Arno e, se corrispondente, della posizione del viaggio attivo; prezzi, impostazioni, rifornimenti e storico vengono conservati.
+- Aggiornati cache-busting e Service Worker a `gpl-v2-21-3`; aggiunto un test di regressione per l'ordine di inizializzazione.
+
 # CHANGELOG
 
 ## v2.21.2 — hotfix avvio e navigazione (17 dicembre 2026)

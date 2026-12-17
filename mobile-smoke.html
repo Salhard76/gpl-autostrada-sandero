@@ -712,7 +712,7 @@ body.local-state-readonly #localRecoveryExport{pointer-events:auto!important;opa
 </script><script>
 
 'use strict';
-const APP_VERSION='2.21.2';
+const APP_VERSION='2.21.3';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
 const STATE_SCHEMA_VERSION=2,STATE_SCHEMA_KEY='gplapp.schemaVersion.v1',LOCAL_OWNER_UID_KEY='gplapp.localOwnerUid.v1',ACCOUNT_STATE_PREFIX='gplapp.account.';
 function accountStateKey(uid){return `${ACCOUNT_STATE_PREFIX}${encodeURIComponent(String(uid))}.state.v${STATE_SCHEMA_VERSION}`}
@@ -744,6 +744,8 @@ const ROUTE_PROGRESS_MIGRATION=[
  ['NG','Bisenzio Est',481,481.8],['NG','Monte Quiesa Nord',550,559.3],['NG','Magra Est',603,613.0],['NG','Brugnato Est',623,632.7]
 ];
 function routeAreaNorm(value){return String(value||'').replace(/^(?:IP|ENI|ENILIVE|API|Q8)[\s-]+/i,'').replace(/^area\s+di\s+servizio\s+/i,'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\([^)]*\)/g,'').replace(/[^a-z0-9]/g,'')}
+// Funzione dichiarata (hoisted): load() la usa durante la migrazione iniziale, prima dei const helper.
+function road(v){const m=String(v||'').toUpperCase().match(/A\s*0*(\d{1,2})/);return m?'A'+Number(m[1]):String(v||'').toUpperCase().trim()}
 const ARNO_ROUTE_POSITIONS={
  'GN|arnoovest':{name:'Arno Ovest',ramo:'A1',km:321.5,d:261.1,pbId:'8600',sourceTag:'PB',basis:'Badia Al Pino Ovest 301,9 km − (362,3 − 321,5)'},
  'NG|arnoest':{name:'Arno Est',ramo:'A1',km:330.8,d:431.2,pbId:'24615',sourceTag:'PB',basis:'Badia Al Pino Est 399,5 km + (362,5 − 330,8)'}
@@ -1005,7 +1007,6 @@ const eu=n=>(Number(n)||0).toFixed(2).replace('.',',')+' €',p3=n=>(Number(n)||
  optNum=v=>String(v??'').trim()===''?NaN:num(v),
  safetyMargin=(v,fallback=.2)=>{const n=optNum(v);return Number.isFinite(n)&&n>=0?n:fallback},
  hasNum=v=>v!==null&&v!==undefined&&String(v).trim()!==''&&Number.isFinite(Number(v)),
- road=v=>{const m=String(v||'').toUpperCase().match(/A\s*0*(\d{1,2})/);return m?'A'+Number(m[1]):String(v||'').toUpperCase().trim()},
  dirSt=d=>S.st.filter(x=>x.dir===d&&hasNum(x.d)).sort((a,b)=>a.d-b.d),
  avg=a=>{a=a.filter(x=>priceEligibleForPlanning(x));return a.length?a.reduce((s,x)=>s+x.gpl,0)/a.length:.9};
 const depT=()=>+new Date($('#idt').value||Date.now()),eta=(s,dep,priorStops=0)=>new Date(dep+(s.d/Math.max(1,S.set.v))*36e5+priorStops*STOP_MIN*6e4);

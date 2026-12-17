@@ -14,11 +14,11 @@ function extract(start, end) {
   return app.slice(a, b);
 }
 
-test('la versione applicazione, motore, fallback e cache Service Worker sono allineati a 2.21.2', () => {
-  assert.match(app, /const APP_VERSION='2\.21\.2'/);
+test('la versione applicazione, motore, fallback e cache Service Worker sono allineati a 2.21.3', () => {
+  assert.match(app, /const APP_VERSION='2\.21\.3'/);
   assert.match(html, /id="appVersion">Avvio…/);
-  assert.match(sw, /const CACHE_NAME='gpl-v2-21-2'/);
-  assert.match(html, /app\.js\?v=2\.21\.2/);
+  assert.match(sw, /const CACHE_NAME='gpl-v2-21-3'/);
+  assert.match(html, /app\.js\?v=2\.21\.3/);
   assert.match(html, /window\.__gplBootError=showBootError/);
   assert.match(html, /document\.querySelectorAll\('nav button'\)\.forEach/);
   assert.match(app, /function bindNavigationSafely\(\)/);

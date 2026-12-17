@@ -24,8 +24,15 @@ test('un errore di init mostra una diagnosi e mantiene la navigazione', () => {
 });
 
 test('la cache bust delle risorse JS è coerente con la cache service worker', () => {
-  assert.match(html, /area-name-normalization\.js\?v=2\.21\.2/);
-  assert.match(html, /app\.js\?v=2\.21\.2/);
-  assert.match(sw, /app\.js\?v=2\.21\.2/);
-  assert.match(sw, /area-name-normalization\.js\?v=2\.21\.2/);
+  assert.match(html, /area-name-normalization\.js\?v=2\.21\.3/);
+  assert.match(html, /app\.js\?v=2\.21\.3/);
+  assert.match(sw, /app\.js\?v=2\.21\.3/);
+  assert.match(sw, /area-name-normalization\.js\?v=2\.21\.3/);
+});
+
+
+test('road è disponibile durante load e le migrazioni iniziali', () => {
+  assert.match(app, /function road\(v\)\{/);
+  assert.ok(app.indexOf('function road(v)') < app.indexOf('let S=load()'));
+  assert.doesNotMatch(app.slice(app.indexOf('hasNum=v=>'), app.indexOf('dirSt=d=>')), /road=v=>/);
 });
