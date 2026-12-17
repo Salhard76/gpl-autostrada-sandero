@@ -1,24 +1,64 @@
 name: Aggiorna prezzi GPL
+
 on:
+  # Prepara il file prima delle partenze e riprova dopo la pubblicazione MIMIT.
   schedule:
-    - cron: '25 8 * * *'
+    - cron: '20 6 * * *'
+      timezone: 'Europe/Rome'
+    - cron: '0 10 * * *'
+      timezone: 'Europe/Rome'
   workflow_dispatch:
+
 permissions:
   contents: write
+
+concurrency:
+  group: mimit-prezzi-gpl
+  cancel-in-progress: false
+
 jobs:
+  # La validazione dell’app è indipendente: un suo errore non blocca il dataset MIMIT.
+  app-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verifica applicazione e service worker
+        run: |
+          node --check app.js
+          node --check sw.js
+          node --test tests/app-review.test.mjs tests/mobile-layout.test.mjs tests/price-freshness.test.mjs tests/sw.test.mjs tests/trip-history.test.mjs tests/trip-lifecycle.test.mjs tests/trip-survey.test.mjs
+
   prezzi:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
         with:
-          node-version: 20
-      - run: node scripts/prezzi.mjs
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Verifica parser e test prezzi MIMIT
+        run: |
+          node --check scripts/prezzi.mjs
+          node --test tests/prezzi.test.mjs
+      - name: Genera prezzi GPL da MIMIT
+        run: node scripts/prezzi.mjs
       - name: Pubblica prezzi.json
         run: |
-          if [ -z "$(git status --porcelain prezzi.json)" ]; then echo "Nessuna novità"; exit 0; fi
+          if [ -z "$(git status --porcelain prezzi.json)" ]; then echo "Nessuna variazione nei prezzi"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add prezzi.json
-          git commit -m "Prezzi GPL aggiornati"
-          git push
+          git commit -m "Prezzi GPL MIMIT aggiornati"
+          # Riallinea il commit generato con eventuali modifiche caricate su GitHub nel frattempo.
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
