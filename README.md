@@ -1,8 +1,8 @@
-# GPL Autostrada Sandero · v2.21.1
+# GPL Autostrada Sandero · v2.21.2
 
-La v2.21.1 protegge i dati locali con versionamento dello schema, copie preventive e modalità di recupero se il contenuto salvato non è leggibile; separa gli archivi locali per account Google e corregge la provenienza del prezzo attivo. Mantiene inoltre separati la **preparazione del Piano** e l’**avvio effettivo del viaggio** e aggiunge la data sintetica di aggiornamento del prezzo accanto a ogni area nel Piano e nel report PRE-VIAGGIO. Puoi calcolare, aggiornare e stampare il Piano più volte senza aprire una sessione di viaggio. Quando parti davvero, torna alla scheda Piano e premi **Avvia il viaggio**. Solo da quel momento rifornimenti, posizione e campioni operativi vengono associati alla sessione attiva.
+La v2.21.2 protegge i dati locali con versionamento dello schema, copie preventive e modalità di recupero se il contenuto salvato non è leggibile; separa gli archivi locali per account Google e corregge la provenienza del prezzo attivo. Mantiene inoltre separati la **preparazione del Piano** e l’**avvio effettivo del viaggio** e aggiunge la data sintetica di aggiornamento del prezzo accanto a ogni area nel Piano e nel report PRE-VIAGGIO. Puoi calcolare, aggiornare e stampare il Piano più volte senza aprire una sessione di viaggio. Quando parti davvero, torna alla scheda Piano e premi **Avvia il viaggio**. Solo da quel momento rifornimenti, posizione e campioni operativi vengono associati alla sessione attiva.
 
-## Protezione dei dati e account (v2.21.1)
+## Protezione dei dati e account (v2.21.2)
 
 - Lo stato locale usa `schemaVersion: 2`; prima di una migrazione viene conservata una copia preventiva.
 - Se il salvataggio locale è corrotto o appartiene a uno schema più recente, l’app non sovrascrive i dati: tenta il recupero da backup, blocca le modifiche e la sincronizzazione e permette di esportare il contenuto originale.
@@ -12,7 +12,7 @@ La v2.21.1 protegge i dati locali con versionamento dello schema, copie preventi
 
 ## Controlli tecnici
 
-- **125/125 test automatici superati** (suite applicativa e parser MIMIT).
+- **129/129 test automatici superati** (suite applicativa e parser MIMIT).
 - Verificati sintassi JavaScript, riferimenti HTML/JS, CSS, workflow YAML e cache Service Worker.
 - Non è stata eseguita una prova fisica su smartphone né una sincronizzazione sul progetto Firebase dell’utente.
 

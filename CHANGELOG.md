@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## v2.21.2 — hotfix avvio e navigazione (17 dicembre 2026)
+
+- Aggiunta una navigazione di emergenza inline: le cinque schede restano selezionabili anche se `app.js` non viene caricato o l’inizializzazione si interrompe.
+- Gli errori di caricamento e gli errori JavaScript di avvio vengono mostrati in un avviso leggibile; la versione applicativa compare solo dopo l’avvio effettivo del motore.
+- Collegamento anticipato dei gestori di navigazione prima delle operazioni che possono fallire; errori di rendering di una scheda non bloccano le altre.
+- La normalizzazione iniziale delle aree è protetta: un errore in `ensureArnoStations()` non impedisce l’avvio della UI.
+- Cache-busting di `app.js` e `area-name-normalization.js` con versione 2.21.2 e nuova cache Service Worker `gpl-v2-21-2`.
+- Verificati avvio normale, errore forzato in inizializzazione, errore nella normalizzazione iniziale, navigazione d’emergenza e archivio locale in modalità recupero.
+- **129/129 test automatici superati**. Firebase config e regole Firestore invariati; `prezzi.json` escluso.
+
+## 2.21.2 – Hotfix avvio e navigazione
+- Bootstrap di navigazione sempre attivo prima dell'inizializzazione applicativa.
+- Diagnostica visibile per errori di caricamento o avvio JavaScript; versione mostrata solo dopo l'avvio effettivo del motore.
+- Cache-busting esplicito di app.js e area-name-normalization.js e nuovo cache name Service Worker.
+- Inizializzazione delle aree protetta da errori: non deve più impedire l'avvio della UI.
+
+
 ## v2.21.1 — protezione dati locali e separazione account (17 dicembre 2026)
 
 - Aggiunta `schemaVersion` esplicita allo stato locale e alle sezioni sincronizzate con Firestore; le migrazioni locali creano una copia preventiva prima di trasformare lo schema.

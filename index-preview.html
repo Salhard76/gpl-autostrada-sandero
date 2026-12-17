@@ -21,7 +21,7 @@ button{font:inherit;font-size:14px;min-height:42px;border:1px solid var(--line);
 nav{position:fixed;z-index:10;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -3px 12px rgba(0,0,0,.05)}nav button{border:0;border-radius:0;background:transparent;color:var(--muted);min-height:54px;padding:7px 2px;font-size:11px;white-space:nowrap}nav button.on{color:var(--green);font-weight:750;border-top:3px solid var(--green)}[hidden]{display:none!important}
 .sign{background:var(--green);color:#fff;border-radius:12px;padding:12px;margin:9px 0;outline:1px solid var(--green)}.sign .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}.sign small{color:#e4f6eb}.st{border-top:1px solid rgba(255,255,255,.25);padding:8px 0;margin-top:7px}.drive-card{border:2px solid var(--green);padding:13px}.drive-name{font-size:21px;font-weight:800;line-height:1.15;margin:6px 0}.drive-meta{font-size:12px;color:var(--muted)}.drive-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.drive-stats>div{background:var(--soft);border-radius:9px;padding:8px 6px;min-width:0}.drive-stats b{font-size:16px;display:block;font-variant-numeric:tabular-nums}.drive-stats small{font-size:10px}.map-link{display:block;text-align:center;background:var(--green);color:white;text-decoration:none;padding:12px 9px;border-radius:10px;font-weight:750;margin:8px 0}.drive-warning{margin-top:7px}.car-profile{border-left:4px solid var(--green);padding:8px 10px;background:var(--soft);border-radius:8px;margin:8px 0}.car-profile b{font-size:14px}.car-profile small{margin-top:2px}#learnInsights{margin-top:8px;line-height:1.45}#learnInsights .r{align-items:flex-start}#learnInsights .pr{min-width:65px}
 details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}details.card{border:1px solid var(--line);padding:11px 12px}details>summary{cursor:pointer;list-style:none;font-size:13px;font-weight:700;color:var(--green);padding:2px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}details>summary::-webkit-details-marker{display:none}details>summary:after{content:"＋";font-size:17px;font-weight:500}details[open]>summary:after{content:"−"}.summary-note{font-size:11px;color:var(--muted);font-weight:400}.route-import{margin:8px 0}
-#ig{font-size:23px;font-weight:750;min-height:50px}#go{margin-top:11px}.tabs-caption{margin:0 2px 6px;color:var(--muted);font-size:11px}.cloud-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}.cloud-actions button{margin:0;min-width:0}.cloud-actions .pri{min-height:44px}.cloud-actions button:only-child{grid-column:1/-1}
+#ig{font-size:23px;font-weight:750;min-height:50px}#go{margin-top:11px}.trip-lifecycle-status{margin-top:9px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--soft);font-size:13px;line-height:1.35}.trip-start-note{margin-top:5px}.start-trip-button:disabled{opacity:.55;cursor:not-allowed}.start-trip-button:not([hidden]){margin-top:7px}.tabs-caption{margin:0 2px 6px;color:var(--muted);font-size:11px}.cloud-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}.cloud-actions button{margin:0;min-width:0}.cloud-actions .pri{min-height:44px}.cloud-actions button:only-child{grid-column:1/-1}
 @media(min-width:650px){main{padding:0 16px}.card{padding:16px;margin:12px 0}.wide-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.drive-name{font-size:24px}}
 .plan-extra{margin-top:7px}.plan-extra-content{padding-top:5px}.route-cost{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 0;padding:9px 10px;background:var(--soft);border-radius:9px}.route-cost b{font-size:19px;font-variant-numeric:tabular-nums}.plan-extra summary{min-height:34px}
 @media(max-width:430px){body{font-size:14px;line-height:1.35;padding-bottom:calc(61px + env(safe-area-inset-bottom))}main{padding:0 7px}header{padding-top:calc(7px + env(safe-area-inset-top));padding-bottom:7px;padding-left:10px;padding-right:10px}header b{font-size:15px}.card{padding:9px;margin:6px 0;border-radius:11px}.seg{gap:5px;margin-bottom:7px}.seg button{font-size:12px;min-height:40px;padding:7px 3px}input,select{min-height:40px;padding:8px 9px}.pri{min-height:45px;margin-top:8px}#ig{font-size:22px;min-height:46px}.drive-card{padding:10px;border-width:1px}.drive-name{font-size:18px;margin:4px 0}.drive-meta{font-size:11px}.drive-stats{gap:5px;margin:7px 0}.drive-stats>div{padding:6px 5px}.drive-stats b{font-size:15px}.drive-stats small{font-size:9px}.sign{padding:9px 10px;margin:6px 0}.sign .big{font-size:26px}.st{padding:6px 0;margin-top:5px}.map-link{padding:10px 8px;margin:7px 0;font-size:13px}.drive-card .pri{margin-top:6px}nav button{min-height:50px;font-size:10px;padding:6px 1px}.plan-extra{padding:8px 10px!important}.plan-extra summary{min-height:32px}textarea{min-height:105px;font-size:14px}}
@@ -421,6 +421,26 @@ nav button.on .nav-ico{transform:translateY(-1px)}
 .price-age-legend{display:block;margin:4px 0 8px;font-size:10px;line-height:1.35;color:var(--muted)}
 .route-station-name{line-height:1.35;overflow-wrap:normal;word-break:normal}
 
+
+.local-recovery-banner{max-width:760px;margin:9px auto;padding:10px 12px;border:1px solid #b42318;border-left:4px solid #b42318;border-radius:10px;background:#fff0ee;color:#7a271a;font-size:12px;line-height:1.4}
+.local-recovery-banner strong,.local-recovery-banner span,.local-recovery-banner small{display:block;color:inherit}
+.local-recovery-banner strong{font-size:13px;margin-bottom:3px}
+.local-recovery-banner small{margin-top:4px;opacity:.9}
+body.local-state-readonly main .tab input,
+body.local-state-readonly main .tab select,
+body.local-state-readonly main .tab textarea,
+body.local-state-readonly main .tab button:not(#localRecoveryExport){pointer-events:none!important;opacity:.48!important;filter:grayscale(.45)}
+body.local-state-readonly main .tab button:not(#localRecoveryExport){cursor:not-allowed!important}
+body.local-state-readonly #localRecoveryExport{pointer-events:auto!important;opacity:1!important;filter:none!important}
+@media(max-width:430px){.local-recovery-banner{margin:7px;padding:9px 10px}}
+
+
+.boot-recovery-banner{max-width:760px;margin:9px auto;padding:10px 12px;border:1px solid #b54708;border-left:4px solid #b54708;border-radius:10px;background:#fff4e5;color:#7a2e0e;font-size:12px;line-height:1.4}
+.boot-recovery-banner strong,.boot-recovery-banner span,.boot-recovery-banner small{display:block;color:inherit}
+.boot-recovery-banner strong{font-size:13px;margin-bottom:3px}
+.boot-recovery-banner small{margin-top:4px;opacity:.9}
+@media(max-width:430px){.boot-recovery-banner{margin:7px;padding:9px 10px}}
+
 </style>
 </head>
 <body>
@@ -430,9 +450,19 @@ nav button.on .nav-ico{transform:translateY(-1px)}
    <img class="brand-icon" src="icon-192.png" alt="">
    <div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div>
   </div>
-  <div class="head-actions"><small class="app-version" id="appVersion">v2.21.1</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
+  <div class="head-actions"><small class="app-version" id="appVersion">Avvio…</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
  </div>
 </header>
+<div id="bootRecoveryBanner" class="boot-recovery-banner" role="alert" aria-live="assertive" hidden>
+ <strong>Avvio applicazione incompleto</strong>
+ <span id="bootRecoveryText">Il motore dell’app non è stato inizializzato correttamente. Le schede restano navigabili per consultare le informazioni disponibili.</span>
+ <small>Non cancellare i dati del browser e non disinstallare la PWA. Comunica questo messaggio per la diagnosi.</small>
+</div>
+<div id="localRecoveryBanner" class="local-recovery-banner" role="alert" aria-live="assertive" hidden>
+ <strong>Protezione dei dati locali attiva</strong>
+ <span id="localRecoveryBannerText">I dati locali richiedono un recupero prima di poter modificare o sincronizzare l’app.</span>
+ <small id="localRecoveryBannerHint">Non cancellare i dati del browser e non disinstallare la PWA. Esporta la copia originale prima di procedere.</small>
+</div>
 <dialog id="infoDialog" class="info-dialog" aria-labelledby="infoTitle">
  <div class="info-dialog-head">
   <div class="info-title-group"><img src="icon-192.png" alt="" class="info-logo"><div><small>GPL AUTOSTRADA · SANDERO</small><h2 id="infoTitle">Informazioni</h2></div></div>
@@ -515,7 +545,10 @@ nav button.on .nav-ico{transform:translateY(-1px)}
   <div class="seg" id="dirs"><button data-d="GN">Genova → Napoli</button><button data-d="NG">Napoli → Genova</button></div>
   <label class="fuel-gpl-label">Autonomia GPL sul cruscotto (km)<input id="ig" type="number" inputmode="numeric" placeholder="Es. 390"></label>
   <label class="route-label" style="margin-top:8px">Dove ti trovi<select id="ip"></select></label>
-  <div class="g" style="margin-top:8px"><button class="pri" id="go">Trova la sosta GPL più conveniente</button><button id="printPreTrip" type="button">Report PRE-VIAGGIO</button></div>
+  <div class="g" style="margin-top:8px"><button class="pri" id="go">Calcola / aggiorna il piano</button><button id="printPreTrip" type="button">Report PRE-VIAGGIO</button></div>
+  <div id="tripLifecycleStatus" class="trip-lifecycle-status" role="status" aria-live="polite">Piano in preparazione. Calcola la sosta, poi avvia il viaggio quando parti davvero.</div>
+  <button class="pri start-trip-button" id="startTrip" type="button" disabled>▶ Avvia il viaggio</button>
+  <small class="trip-start-note">Calcolare o stampare il piano non avvia il viaggio. Premi «Avvia il viaggio» soltanto quando parti davvero.</small>
   <details><summary>Altri parametri <span class="summary-note">benzina · margine · partenza</span></summary>
    <div class="g" style="margin-top:8px">
     <label class="fuel-petrol-label">Autonomia benzina (km) · facoltativa<input id="ib" type="number" inputmode="numeric" min="0" placeholder="Stima automatica se vuoto"></label>
@@ -564,7 +597,7 @@ nav button.on .nav-ico{transform:translateY(-1px)}
    <label>Litri<input id="rl" type="number" step="0.01" inputmode="decimal" placeholder="Es. 38,50"></label>
    <label>Totale pagato (€)<input id="rtot" type="number" step="0.01" inputmode="decimal" placeholder="Es. 34,62"></label>
    <label>Prezzo effettivo €/L<input id="rp" type="number" step="0.001" inputmode="decimal" readonly></label>
-   <label>Quando<select id="rt"><option value="v">In viaggio</option><option value="p">Prima della partenza</option></select></label>
+   <label>Quando<select id="rt"><option value="p" selected>Prima della partenza</option><option value="v">In viaggio</option></select></label>
   </div>
   <small id="pricehint" class="hint">Il prezzo effettivo viene calcolato dal totale pagato diviso i litri.</small>
   <details><summary>Dati aggiuntivi per l’apprendimento</summary>
@@ -577,8 +610,8 @@ nav button.on .nav-ico{transform:translateY(-1px)}
   </details>
   <button class="pri" id="rs">Salva rifornimento</button><div id="learnHint" aria-live="polite"></div>
  </div>
- <div class="card"><h3>Viaggio in corso</h3><div id="sum"></div><div id="log"></div><button type="button" id="cancelTrip" class="delete-trip cancel-trip" hidden>Annulla viaggio e riparti da zero</button><small id="cancelTripHint" class="hint" hidden>L’annullamento non archivia il viaggio: elimina i dati della sessione e azzera l’apprendimento automatico non attribuibile con certezza a un singolo viaggio.</small>
-  <details><summary>Chiudi viaggio e registra tempi</summary>
+ <div class="card"><h3 id="tripPanelTitle">Viaggio non avviato</h3><small id="noActiveTrip" class="hint">Calcolare il piano non avvia la sessione. I rifornimenti “Prima della partenza” non attivano il viaggio.</small><div id="sum"></div><div id="log"></div><button type="button" id="cancelTrip" class="delete-trip cancel-trip" hidden>Annulla viaggio e riparti da zero</button><small id="cancelTripHint" class="hint" hidden>L’annullamento non archivia il viaggio: elimina i dati della sessione e azzera l’apprendimento automatico non attribuibile con certezza a un singolo viaggio.</small>
+  <details id="tripCloseDetails" hidden><summary>Chiudi viaggio e registra tempi</summary>
    <div class="g" style="margin-top:8px">
     <label>Contachilometri finale<input id="endOdo" type="number" step="0.1" inputmode="decimal"></label>
     <label>GPL residuo all’arrivo (km)<input id="endG" type="number" inputmode="numeric"></label>
@@ -608,7 +641,7 @@ nav button.on .nav-ico{transform:translateY(-1px)}
  <div class="card">
   <details><summary>Backup e controllo integrità</summary>
    <p class="sum-intro">Il backup contiene impostazioni, aree, prezzi personali, collegamenti, rifornimenti e dati di apprendimento. Conservalo in un luogo privato.</p>
-   <button id="backupExport" type="button" class="pri">Esporta backup completo</button><div id="backupStatus" aria-live="polite"></div>
+   <button id="backupExport" type="button" class="pri">Esporta backup completo</button><button id="localRecoveryExport" type="button" hidden>Scarica copia dei dati locali da recuperare</button><div id="backupStatus" aria-live="polite"></div>
    <button id="dataCheck" type="button">Controlla integrità dei dati</button><div id="dataCheckResult" aria-live="polite"></div>
   </details>
  </div>
@@ -629,8 +662,31 @@ nav button.on .nav-ico{transform:translateY(-1px)}
  <button data-t="imp" aria-label="Auto"><span class="nav-ico" aria-hidden="true">🚗</span><span class="nav-label">Auto</span></button>
  <button data-t="riepilogo" aria-label="Riepilogo"><span class="nav-ico" aria-hidden="true">📊</span><span class="nav-label">Riepilogo</span></button>
 </nav>
-
-
-
-<script src="firebase-config.js"></script><script src="area-name-normalization.js"></script><script src="app.js"></script>
+<script>
+/* Bootstrap di sicurezza: mantiene navigabili le schede anche se app.js non si carica o si interrompe durante l'avvio. */
+(function(){
+ const showBootError=(message)=>{
+  const box=document.getElementById('bootRecoveryBanner'),text=document.getElementById('bootRecoveryText');
+  if(text)text.textContent=String(message||'Errore di avvio non specificato').slice(0,420);
+  if(box)box.hidden=false;
+  const version=document.getElementById('appVersion');if(version)version.textContent='Avvio incompleto';
+ };
+ window.__gplBootError=showBootError;
+ window.__gplAppJsLoaded=false;
+ window.addEventListener('error',event=>{
+  const file=String(event.filename||'');
+  if(/(?:app\.js|area-name-normalization\.js)/i.test(file))showBootError(`Errore JavaScript durante il caricamento (${file.split('/').pop()||'script'}:${event.lineno||'?' }): ${event.message||'errore non specificato'}`);
+ });
+ window.addEventListener('unhandledrejection',event=>showBootError(`Errore asincrono durante l'avvio: ${event.reason?.message||event.reason||'errore non specificato'}`));
+ document.querySelectorAll('nav button').forEach(button=>button.addEventListener('click',()=>{
+  const target='t-'+button.dataset.t;
+  document.querySelectorAll('main .tab').forEach(panel=>panel.hidden=panel.id!==target);
+  document.querySelectorAll('nav button').forEach(item=>item.classList.toggle('on',item===button));
+ },true));
+})();
+</script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script><script src="area-name-normalization.js?v=2.21.2" onerror="window.__gplBootError('Non riesco a caricare area-name-normalization.js. Verifica che il file sia nella cartella principale GitHub.')"></script><script src="app.js?v=2.21.2" onerror="window.__gplBootError('Non riesco a caricare app.js. La pagina è aggiornata ma il motore non è disponibile: verifica il caricamento dei file GitHub Pages.')"></script>
 </body></html>

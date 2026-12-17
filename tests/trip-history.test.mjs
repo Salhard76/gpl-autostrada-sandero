@@ -116,7 +116,8 @@ test('la migrazione Arno usa progressiva automatica e non richiede completamento
   assert.match(app, /function ensureArnoStations\(state=S\)/);
   assert.match(app, /'GN\|arnoovest':\{name:'Arno Ovest',[^}]*d:261\.1/);
   assert.match(app, /'NG\|arnoest':\{name:'Arno Est',[^}]*d:431\.2/);
-  assert.match(app, /if\(ensureArnoStations\(\)\)persistLocal\(true,false\);\s*init\(\);/);
+  assert.match(app, /try\{if\(ensureArnoStations\(\)\)persistLocal\(true,false\)\}catch\(error\)/);
+  assert.match(app, /try\{\s*init\(\);/);
 });
 
 test('cloud join assegna ID stabili anche ai viaggi archiviati prima della migrazione', () => {

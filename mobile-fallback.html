@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dff2fc">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Pianificatore GPL per Dacia Sandero Stepway Eco-G 120.">
+<link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<title>GPL Autostrada · Sandero</title>
+<style>
+:root{color-scheme:light dark;--bg:#edf1ee;--card:#fff;--text:#17221c;--muted:#607067;--line:#dce5df;--green:#087347;--green2:#075c3c;--warn:#a65a00;--error:#b42318;--soft:#f2f6f3;--shadow:0 2px 10px rgba(0,0,0,.045)}
+@media(prefers-color-scheme:dark){:root{--bg:#101714;--card:#1a2420;--text:#edf5ef;--muted:#a0b0a7;--line:#33433a;--green:#42c98b;--green2:#075c3c;--warn:#f0b35d;--error:#ff8177;--soft:#202c26;--shadow:none}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.42 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+header{background:var(--green2);color:white;padding:calc(9px + env(safe-area-inset-top)) 14px 10px}header .head{max-width:760px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:18px;letter-spacing:.1px}header small{display:block;color:#e3f2e9;font-size:11px}
+main{max-width:760px;margin:0 auto;padding:0 9px}.tab{padding-bottom:8px}.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:12px;margin:9px 0;box-shadow:var(--shadow)}h3{font-size:15px;margin:0 0 7px}p{margin:6px 0}label{display:block;min-width:0;font-size:12px;color:var(--muted)}input,select,textarea{width:100%;min-width:0;min-height:42px;padding:9px 10px;margin-top:3px;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--text);font:inherit;font-size:16px}textarea{min-height:118px;resize:vertical;font-size:14px;line-height:1.35}.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.full{grid-column:1/-1}
+button{font:inherit;font-size:14px;min-height:42px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:9px 12px;cursor:pointer}.pri{display:block;width:100%;min-height:48px;margin-top:10px;background:var(--green);border-color:var(--green);color:white;font-weight:700}.seg{display:flex;gap:6px;margin-bottom:9px}.seg button{flex:1;min-width:0;min-height:43px;padding:8px 5px;font-size:13px}.seg .on,.route-import .on{background:var(--green);color:#fff;border-color:var(--green)}
+.hint{margin-top:8px;padding:8px 10px;background:var(--soft);border-radius:9px}.danger,.er{color:var(--error)}.good{color:var(--green)}.wa{color:var(--warn)}small{display:block;color:var(--muted);font-size:11px;line-height:1.4}.issue-box{border-left:3px solid var(--warn);padding:8px 9px;background:var(--soft);border-radius:8px;margin:7px 0}.issue-box b{display:block;font-size:13px}.issue-box button{margin-top:7px;min-height:38px}.r{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}.r:first-child{border-top:0}.pr{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}.chip{font-style:normal;font-size:10px;background:var(--green);color:#fff;border-radius:5px;padding:2px 5px}
+nav{position:fixed;z-index:10;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -3px 12px rgba(0,0,0,.05)}nav button{border:0;border-radius:0;background:transparent;color:var(--muted);min-height:54px;padding:7px 2px;font-size:11px;white-space:nowrap}nav button.on{color:var(--green);font-weight:750;border-top:3px solid var(--green)}[hidden]{display:none!important}
+.sign{background:var(--green);color:#fff;border-radius:12px;padding:12px;margin:9px 0;outline:1px solid var(--green)}.sign .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.05}.sign small{color:#e4f6eb}.st{border-top:1px solid rgba(255,255,255,.25);padding:8px 0;margin-top:7px}.drive-card{border:2px solid var(--green);padding:13px}.drive-name{font-size:21px;font-weight:800;line-height:1.15;margin:6px 0}.drive-meta{font-size:12px;color:var(--muted)}.drive-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.drive-stats>div{background:var(--soft);border-radius:9px;padding:8px 6px;min-width:0}.drive-stats b{font-size:16px;display:block;font-variant-numeric:tabular-nums}.drive-stats small{font-size:10px}.map-link{display:block;text-align:center;background:var(--green);color:white;text-decoration:none;padding:12px 9px;border-radius:10px;font-weight:750;margin:8px 0}.drive-warning{margin-top:7px}.car-profile{border-left:4px solid var(--green);padding:8px 10px;background:var(--soft);border-radius:8px;margin:8px 0}.car-profile b{font-size:14px}.car-profile small{margin-top:2px}#learnInsights{margin-top:8px;line-height:1.45}#learnInsights .r{align-items:flex-start}#learnInsights .pr{min-width:65px}
+details{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}details.card{border:1px solid var(--line);padding:11px 12px}details>summary{cursor:pointer;list-style:none;font-size:13px;font-weight:700;color:var(--green);padding:2px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}details>summary::-webkit-details-marker{display:none}details>summary:after{content:"＋";font-size:17px;font-weight:500}details[open]>summary:after{content:"−"}.summary-note{font-size:11px;color:var(--muted);font-weight:400}.route-import{margin:8px 0}
+#ig{font-size:23px;font-weight:750;min-height:50px}#go{margin-top:11px}.trip-lifecycle-status{margin-top:9px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--soft);font-size:13px;line-height:1.35}.trip-start-note{margin-top:5px}.start-trip-button:disabled{opacity:.55;cursor:not-allowed}.start-trip-button:not([hidden]){margin-top:7px}.tabs-caption{margin:0 2px 6px;color:var(--muted);font-size:11px}.cloud-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}.cloud-actions button{margin:0;min-width:0}.cloud-actions .pri{min-height:44px}.cloud-actions button:only-child{grid-column:1/-1}
+@media(min-width:650px){main{padding:0 16px}.card{padding:16px;margin:12px 0}.wide-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.drive-name{font-size:24px}}
+.plan-extra{margin-top:7px}.plan-extra-content{padding-top:5px}.route-cost{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:9px 0;padding:9px 10px;background:var(--soft);border-radius:9px}.route-cost b{font-size:19px;font-variant-numeric:tabular-nums}.plan-extra summary{min-height:34px}
+@media(max-width:430px){body{font-size:14px;line-height:1.35;padding-bottom:calc(61px + env(safe-area-inset-bottom))}main{padding:0 7px}header{padding-top:calc(7px + env(safe-area-inset-top));padding-bottom:7px;padding-left:10px;padding-right:10px}header b{font-size:15px}.card{padding:9px;margin:6px 0;border-radius:11px}.seg{gap:5px;margin-bottom:7px}.seg button{font-size:12px;min-height:40px;padding:7px 3px}input,select{min-height:40px;padding:8px 9px}.pri{min-height:45px;margin-top:8px}#ig{font-size:22px;min-height:46px}.drive-card{padding:10px;border-width:1px}.drive-name{font-size:18px;margin:4px 0}.drive-meta{font-size:11px}.drive-stats{gap:5px;margin:7px 0}.drive-stats>div{padding:6px 5px}.drive-stats b{font-size:15px}.drive-stats small{font-size:9px}.sign{padding:9px 10px;margin:6px 0}.sign .big{font-size:26px}.st{padding:6px 0;margin-top:5px}.map-link{padding:10px 8px;margin:7px 0;font-size:13px}.drive-card .pri{margin-top:6px}nav button{min-height:50px;font-size:10px;padding:6px 1px}.plan-extra{padding:8px 10px!important}.plan-extra summary{min-height:32px}textarea{min-height:105px;font-size:14px}}
+@media(max-height:760px) and (max-width:430px){header{padding-bottom:5px}.sign .big{font-size:23px}.drive-stats{margin:5px 0}.map-link{padding:8px}.drive-card small{line-height:1.3}}
+@media(max-width:360px){.drive-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.drive-stats>div:last-child{grid-column:1/-1}}
+
+.issue-head{display:flex;align-items:flex-start;justify-content:space-between;gap:7px;flex-wrap:wrap}.price-status{display:inline-block;border-radius:6px;padding:3px 6px;font-size:9px;font-weight:800;line-height:1.2;white-space:nowrap}.status-ok{background:#e3f4e9;color:#08613b}.status-source{background:#e8efff;color:#294c91}.status-info{background:#fff0d9;color:#875000}.candidate-price{display:block;width:fit-content;margin-top:4px;padding:4px 6px;border-radius:6px;background:#fff0d9;color:#875000;font-size:10px}.issue-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}.issue-actions button{min-height:34px;padding:6px 9px;font-size:12px}.issue-actions .confirm-price{border-color:var(--green);color:var(--green);font-weight:750}.closure-compact{display:block;margin-top:3px;padding:3px 6px;border-radius:5px;background:var(--soft);font-size:10px;color:var(--muted)}
+.sum-intro{margin:8px 0;color:var(--muted);font-size:12px;line-height:1.4}
+.sum-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.sum-kpi{background:var(--soft);border-radius:9px;padding:8px;min-width:0}
+.sum-kpi small{font-size:10px;line-height:1.25}
+.sum-kpi b{display:block;font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums;margin:3px 0;overflow-wrap:anywhere}
+.sum-kpi .sub{font-size:11px;color:var(--muted);font-weight:500}
+.sum-kpi.best{border-left:3px solid var(--green)}
+.sum-kpi.warn{border-left:3px solid var(--warn)}
+.sum-badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.sum-badge{display:inline-block;font-size:9px;line-height:1.25;padding:2px 5px;border-radius:5px;background:var(--soft);color:var(--muted);font-weight:750;white-space:nowrap}
+.sum-badge.best{background:var(--green);color:white}
+.sum-badge.ref{background:#e4f2eb;color:#08613b}
+.sum-badge.warn{background:#fff0d9;color:#875000}
+.sum-badge.pb{background:#e5f2fb;color:#245a82}
+.sum-area-longgap{border-left:3px solid var(--warn);padding-left:8px;margin-left:-8px}
+.sum-gap-warning,.sum-gap-ok{margin-top:7px;padding:8px 9px;border-radius:8px;background:var(--soft);font-size:11px;line-height:1.4}
+.sum-gap-warning{border-left:3px solid var(--warn)}
+.sum-gap-ok{border-left:3px solid var(--green)}
+.sum-gap-warning b{display:block;color:var(--warn);margin-bottom:2px}
+.sum-area{padding:8px 0;border-top:1px solid var(--line)}
+.sum-area:first-child{border-top:0}
+.sum-area-head,.sum-area-meta,.sum-area-foot{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sum-area-head b{font-size:13px}
+.sum-area-meta{margin-top:3px;align-items:center}
+.sum-area-meta span,.sum-area-foot{font-size:10px;color:var(--muted)}
+.sum-area-meta strong{font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sum-area-foot{margin-top:2px;flex-wrap:wrap}
+.sum-route details{margin-top:8px}
+.sum-route details>summary{font-size:12px}
+.sum-explain{font-size:11px;color:var(--muted);line-height:1.4;margin-top:8px}
+.sum-direction{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sum-direction h3{margin:0}
+@media(max-width:360px){nav button{font-size:9px}.sum-kpi b{font-size:16px}}
+
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+
+/* Esito MIMIT suddiviso per direzione: leggibile anche su schermi stretti. */
+.mimit-result{margin-top:9px;padding:10px}
+.mimit-report-heading{font-size:12px;font-weight:800;margin:10px 0 6px;color:var(--text)}
+.mimit-report-section{margin-top:8px;padding:9px;background:var(--card);border:1px solid var(--line);border-radius:9px}
+.mimit-report-section.mimit-report-total{border:2px solid var(--green);margin-top:10px}
+.mimit-report-title{display:block;font-size:13px;margin-bottom:7px}
+.mimit-report-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.mimit-metric{display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0;background:var(--soft);border-radius:6px;padding:6px 7px}
+.mimit-metric span{font-size:10px;line-height:1.2;color:var(--muted)}
+.mimit-metric b{font-size:15px;flex:0 0 auto;font-variant-numeric:tabular-nums}
+.mimit-missing{margin-top:6px;line-height:1.35}
+@media(max-width:360px){.mimit-report-grid{grid-template-columns:1fr}.mimit-metric{padding:5px 7px}}
+
+/* Identità visiva e pannello Informazioni */
+.head-brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand-icon{width:37px;height:37px;flex:0 0 37px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.28);box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.head-actions{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.app-version{font-size:10px;color:#d9eee2;white-space:nowrap}
+.info-btn{display:grid;place-items:center;width:37px;height:37px;min-height:37px;padding:0;border:1px solid rgba(255,255,255,.56);border-radius:50%;background:rgba(255,255,255,.10);color:#fff;font-size:20px;font-family:Georgia,serif;font-weight:700;line-height:1;box-shadow:0 1px 5px rgba(0,0,0,.12)}
+.info-btn:active{background:rgba(255,255,255,.22);transform:scale(.97)}
+.info-dialog{width:min(94vw,540px);max-width:none;max-height:min(86dvh,760px);margin:auto;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--text);box-shadow:0 22px 70px rgba(0,0,0,.28);overflow:hidden}
+.info-dialog::backdrop{background:rgba(5,18,12,.55);backdrop-filter:blur(3px)}
+.info-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;background:linear-gradient(135deg,#145d83,#287fa8);color:#fff}
+.info-title-group{display:flex;align-items:center;gap:10px;min-width:0}
+.info-logo{width:43px;height:43px;border-radius:11px;object-fit:cover;border:1px solid rgba(255,255,255,.32)}
+.info-dialog-head small{color:#d8eee2;font-size:9px;letter-spacing:.8px;font-weight:750}
+.info-dialog-head h2{margin:1px 0 0;font-size:18px;line-height:1.15;color:#fff}
+.info-close{width:36px;height:36px;min-height:36px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font-size:24px;line-height:1}
+.info-dialog-content{max-height:calc(min(86dvh,760px) - 70px);overflow-y:auto;overscroll-behavior:contain;padding:11px 13px calc(14px + env(safe-area-inset-bottom))}
+.info-hero{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 11px;background:var(--soft);border:1px solid var(--line);border-radius:12px;margin-bottom:9px}
+.info-hero strong{display:block;font-size:14px}
+.info-version{font-variant-numeric:tabular-nums;font-size:11px;font-weight:800;color:var(--green);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px;white-space:nowrap}
+.info-section{padding:9px 2px;border-bottom:1px solid var(--line)}
+.info-section:last-child{border-bottom:0}
+.info-section h3{margin:0 0 6px;font-size:12px;color:var(--green);letter-spacing:.2px}
+.info-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:4px 0;font-size:12px}
+.info-row span{color:var(--muted)}
+.info-row b{text-align:right;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.info-note{margin-top:5px;padding:7px 8px;border-radius:8px;background:var(--soft);font-size:11px;color:var(--muted);line-height:1.4}
+.info-status{display:inline-flex;align-items:center;gap:5px;color:var(--green)}
+.info-status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
+
+.price-edit-dialog{width:min(92vw,420px);max-width:none;margin:auto;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.28)}
+.price-edit-dialog::backdrop{background:rgba(5,18,12,.55);backdrop-filter:blur(3px)}
+.price-edit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#145d83,#287fa8);color:#fff}
+.price-edit-head small{color:#d8eee2;font-size:9px;letter-spacing:.8px;font-weight:800}.price-edit-head h2{margin:2px 0 0;font-size:17px;color:#fff}
+.price-edit-body{padding:14px;display:grid;gap:9px}.price-edit-body>b{font-size:15px}.price-edit-meta{margin-top:-6px}.price-edit-body label{font-size:12px;font-weight:700;color:var(--text)}.price-edit-body input{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums;min-height:50px}
+.price-edit-cancel-bottom{width:100%;background:var(--soft)}
+
+@media(max-width:430px){.brand-icon{width:33px;height:33px;flex-basis:33px;border-radius:9px}.info-btn{width:35px;height:35px;min-height:35px}.head-actions{gap:7px}.info-dialog{width:calc(100vw - 20px);max-height:88dvh;border-radius:16px}.info-dialog-content{max-height:calc(88dvh - 68px);padding:9px 11px calc(12px + env(safe-area-inset-bottom))}.info-dialog-head{padding:11px 12px}.info-logo{width:39px;height:39px}}
+
+
+.pb-link{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 10px;border:1px solid var(--green);border-radius:8px;background:var(--soft);color:var(--green);font-size:11px;font-weight:750;text-decoration:none}
+.pb-link:active{transform:scale(.98)}
+.route-pb-link{display:inline-flex;margin-top:5px;min-height:32px;padding:5px 8px;font-size:10px}.route-station-info{min-width:0;flex:1}.route-station-info small{overflow-wrap:anywhere}
+
+/* v2.20.1 · tema azzurro chiaro e contrasto semantico */
+:root{color-scheme:light;--bg:#eaf5fb;--card:#ffffff;--text:#203342;--muted:#526a7a;--line:#cfe1ec;--green:#08785d;--green2:#176b91;--warn:#9a5a08;--error:#b42336;--soft:#f2f9fd;--shadow:0 3px 12px rgba(31,83,112,.07);--blue:#226b9b;--petrol:#9a6416;--price:#087b86;--violet:#6554a1}
+body{font-size:16px;line-height:1.48;background:var(--bg)}
+header{background:linear-gradient(115deg,#145d83,#287fa8)}
+.card{border-radius:14px}
+h3{font-size:16px}
+label{font-size:13px;font-weight:600}
+small{font-size:12px;line-height:1.45}
+button{font-size:15px}
+nav button{font-size:11px}
+.fuel-gpl-label{color:#08785d}.fuel-petrol-label{color:var(--petrol)}.route-label{color:var(--blue)}.price-label{color:var(--price)}.source-label{color:var(--violet)}
+.fuel-petrol-note{color:#8a5a18;margin-top:5px}.petrol-confirm-row{display:flex;align-items:flex-start;gap:9px;padding:8px 10px;border:1px solid #e6d5b3;border-radius:8px;background:#fff9ed}.petrol-confirm-row input{width:19px;min-width:19px;min-height:19px;margin:1px 0 0;accent-color:#966118}.petrol-confirm-row label{font-size:13px;font-weight:700;color:#80520e}
+.fuel-safety{padding:10px 12px;border-radius:10px;margin:8px 0;border-left:4px solid var(--blue);background:#e8f3fa}
+.fuel-safety b{display:block;color:#245b7e;font-size:14px}
+.fuel-safety small{color:#405c70;margin-top:3px}
+.fuel-safety-good{background:#e7f6ef;border-color:#19835d}.fuel-safety-good b{color:#126b4c}
+.fuel-safety-caution{background:#fff6e6;border-color:#c58a27}.fuel-safety-caution b{color:#895b0c}
+.fuel-safety-warn{background:#fff0e3;border-color:#c56d21}.fuel-safety-warn b{color:#944b0e}
+.fuel-safety-critical{background:#fff0f0;border-color:#c43c45}.fuel-safety-critical b{color:#a12734}
+.fuel-support{padding:10px 12px;border:1px solid #d5e5ee;border-radius:10px;background:#f6fbfe;margin:8px 0}
+.fuel-support>b{display:block;color:#966118;font-size:12px;letter-spacing:.04em}
+.fuel-support strong{display:block;color:#285d7c;font-size:16px;margin:3px 0}
+.fuel-support small{color:#536b7d}
+.offline-notice{margin:8px 0;padding:10px 12px;border-radius:10px;background:#fff2dc;border:1px solid #edcd91;color:#7a4d0b;font-size:13px;font-weight:650}
+.integrity-grid{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:8px 0;font-size:13px}
+.integrity-grid b{font-variant-numeric:tabular-nums;color:var(--blue)}
+@media(max-width:430px){body{font-size:15px;line-height:1.42}.card{padding:10px}.drive-name{font-size:19px}.drive-stats b{font-size:16px}nav button{font-size:11px}}
+
+/* v2.20.3 · schede area realmente responsive su smartphone */
+.issue-box{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow:hidden;
+}
+.issue-head{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,220px);
+  align-items:start;
+  justify-content:initial;
+  gap:6px 8px;
+  min-width:0;
+  max-width:100%;
+}
+.issue-head>b{
+  display:block;
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:break-word;
+  word-break:normal;
+  line-height:1.3;
+}
+.price-status{
+  display:inline-block;
+  justify-self:end;
+  align-self:start;
+  min-width:0;
+  max-width:220px;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.issue-box>small{
+  display:block;
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+.issue-actions{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:7px;
+  min-width:0;
+  max-width:100%;
+}
+.issue-actions>button,
+.issue-actions>a{
+  flex:0 1 auto;
+  width:auto;
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:normal;
+  word-break:normal;
+  hyphens:auto;
+}
+.issue-actions .pb-link,
+.issue-box>.pb-link{
+  display:inline-flex;
+  width:auto;
+  max-width:100%;
+  flex:0 1 auto;
+  white-space:normal;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+.r{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:start;
+  min-width:0;
+  max-width:100%;
+}
+.route-station-info{
+  min-width:0;
+  max-width:100%;
+  overflow-wrap:normal;
+}
+.route-station-info>b{
+  display:block;
+  min-width:0;
+  overflow-wrap:break-word;
+  word-break:normal;
+}
+.route-station-info>small{
+  min-width:0;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.route-pb-link{
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:normal;
+  word-break:normal;
+}
+@media(max-width:480px){
+  .issue-head{
+    grid-template-columns:minmax(0,1fr);
+    gap:5px;
+  }
+  .issue-head>b{
+    font-size:14px;
+    line-height:1.3;
+  }
+  .price-status{
+    justify-self:start;
+    max-width:100%;
+  }
+  .issue-actions{
+    align-items:stretch;
+  }
+  .issue-actions>button,
+  .issue-actions>a{
+    min-height:38px;
+    padding:7px 10px;
+  }
+  .r{
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:7px;
+  }
+  .pr{
+    max-width:42%;
+    font-size:13px;
+  }
+}
+@media(max-width:360px){
+  .issue-actions>button,
+  .issue-actions>a{
+    flex:1 1 100%;
+    justify-content:center;
+  }
+  .pr{max-width:38%;font-size:12px}
+}
+
+/* Lista aree: il testo MIMIT non deve determinare la larghezza della colonna prezzo. */
+.route-list-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:start;
+  gap:3px 8px;
+  min-width:0;
+  max-width:100%;
+  width:100%;
+}
+.route-list-row>.route-station-info{
+  grid-column:1;
+  grid-row:1;
+  min-width:0;
+  max-width:100%;
+}
+.route-list-row>.route-price{
+  grid-column:2;
+  grid-row:1;
+  justify-self:end;
+  align-self:start;
+  min-width:0;
+  max-width:100%;
+  white-space:nowrap;
+}
+.route-list-row>.route-price-age{
+  grid-column:1/-1;
+  grid-row:2;
+  display:block;
+  min-width:0;
+  max-width:100%;
+  margin-top:1px;
+  text-align:left;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  word-break:normal;
+  line-height:1.35;
+}
+@media(max-width:480px){
+  .route-list-row{grid-template-columns:minmax(0,1fr) auto;gap:3px 7px}
+  .route-list-row>.route-station-info{font-size:14px}
+  .route-list-row>.route-station-info>b{display:block;min-width:0;overflow-wrap:break-word;word-break:normal}
+  .route-list-row>.route-station-info>small{white-space:normal;overflow-wrap:anywhere;word-break:normal}
+  .route-list-row>.route-price{font-size:12px;max-width:100%}
+  .route-list-row>.route-price-age{font-size:10px}
+}
+
+
+.history-wrap{display:grid;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line,#d6e5ec)}
+.history-wrap>small{line-height:1.35;color:var(--muted)}
+.history-trip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border:1px solid var(--line,#d6e5ec);border-radius:10px;background:var(--soft,#f1f8fc);min-width:0}
+.history-trip>div{min-width:0;flex:1;overflow-wrap:anywhere}
+.history-trip small{display:block;color:var(--muted);margin-top:3px}
+.delete-trip{flex:0 0 auto;border:1px solid #b94a48;background:#fff7f6;color:#9b2f2c;border-radius:9px;padding:9px 12px;font-weight:700;white-space:normal}
+.delete-trip:disabled{opacity:.5;cursor:not-allowed}
+.cancel-trip{margin-top:10px;width:100%}
+.delete-all-trips{width:100%;margin-top:6px}
+
+
+/* Evidenziazione BEST nella scheda Piano: visiva, senza cambiare la raccomandazione. */
+.route-list-row.route-best{
+ background:#e7f5ec;
+ border:1px solid #9bcbae;
+ border-left:4px solid #13835b;
+ border-radius:10px;
+ padding:8px 9px;
+ margin:7px 0;
+ box-shadow:inset 0 0 0 1px rgba(19,131,91,.05);
+}
+.route-list-row.route-best .route-price{color:#08724e;font-weight:850}
+.route-best-badge{
+ display:inline-block;
+ margin:3px 0 2px 6px;
+ padding:2px 6px;
+ border-radius:5px;
+ background:#13835b;
+ color:#fff;
+ font-size:9px;
+ line-height:1.35;
+ font-weight:850;
+ vertical-align:middle;
+}
+@media(prefers-color-scheme:dark){
+ .route-list-row.route-best{background:#19362c;border-color:#397e5b;border-left-color:#42c98b}
+ .route-list-row.route-best .route-price{color:#8ce0b5}
+ .route-best-badge{background:#176c4c;color:#f4fff8}
+}
+
+/* Navigazione principale con icone di funzione, mantenuta compatta su smartphone. */
+nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;white-space:normal;line-height:1.05}
+nav .nav-ico{font-size:18px;line-height:1.1;display:block}
+nav .nav-label{font-size:10px;line-height:1.1;display:block}
+nav button.on .nav-ico{transform:translateY(-1px)}
+@media(max-width:430px){nav button{min-height:54px;padding:4px 1px;gap:2px}nav .nav-ico{font-size:18px}nav .nav-label{font-size:9px}}
+
+/* Questionario differito: editabile dallo Storico, senza interrompere la chiusura del viaggio. */
+.trip-survey-dialog{width:min(94vw,620px);max-width:none;max-height:92dvh;margin:auto;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}
+.trip-survey-dialog::backdrop{background:rgba(5,18,12,.58);backdrop-filter:blur(3px)}
+.trip-survey-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#145d83,#287fa8);color:#fff}
+.trip-survey-head small{color:#d8eee2;font-size:9px;letter-spacing:.7px;font-weight:800}
+.trip-survey-head h2{margin:2px 0 0;font-size:17px;color:#fff}
+.trip-survey-body{max-height:calc(92dvh - 64px);overflow-y:auto;overscroll-behavior:contain;padding:12px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:10px}
+.trip-survey-note{padding:9px 10px;border-radius:9px;background:var(--soft);border:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.4}
+.trip-survey-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.trip-survey-grid label{min-width:0;font-size:11px;font-weight:700;color:var(--text)}
+.trip-survey-grid input,.trip-survey-grid select{margin-top:4px;font-size:15px;min-height:41px}
+.trip-survey-grid label small{font-weight:400;margin-top:3px}
+.survey-time-preview{padding:9px 10px;border-radius:9px;background:var(--soft);font-size:12px;line-height:1.4;font-weight:650}
+.survey-delay-prompt{padding:10px 11px;border:1px solid #e6bd78;border-left:4px solid var(--warn);border-radius:9px;background:#fff7e8;color:#704500;display:grid;gap:4px}
+.survey-delay-prompt small{color:#805b25}
+.survey-delay-causes{padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--soft);display:grid;gap:8px}
+.survey-delay-causes>b{font-size:12px}
+.survey-delay-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.survey-delay-grid label{display:flex;align-items:center;gap:7px;min-width:0;font-size:11px;color:var(--text);line-height:1.3}
+.survey-delay-grid input{width:18px;height:18px;min-height:18px;margin:0;flex:0 0 18px;accent-color:var(--green)}
+.trip-survey-actions{display:grid;gap:7px}
+.trip-survey-actions .pri{margin:0}
+.trip-survey-cancel-bottom{width:100%;background:var(--soft)}
+.trip-survey-btn{background:var(--soft);color:var(--green);border:1px solid var(--green);border-radius:9px;padding:8px 11px;font-size:12px;font-weight:750;white-space:normal}
+.history-trip-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;flex:0 0 auto}
+.history-trip-main{min-width:0;flex:1 1 190px}
+@media(max-width:480px){.trip-survey-dialog{width:calc(100vw - 16px);max-height:94dvh;border-radius:14px}.trip-survey-body{max-height:calc(94dvh - 60px);padding:10px 11px calc(12px + env(safe-area-inset-bottom))}.trip-survey-grid{grid-template-columns:minmax(0,1fr)}.survey-delay-grid{grid-template-columns:minmax(0,1fr)}.history-trip{align-items:flex-start;flex-direction:column}.history-trip-actions{width:100%;justify-content:stretch}.history-trip-actions button{flex:1 1 120px}.history-trip-main{width:100%}}
+
+
+/* Età del prezzo, sempre senza orario e nel fuso Europe/Rome. */
+.price-age-inline{display:inline-block;font-size:.78em;font-weight:700;margin-left:4px;white-space:nowrap;vertical-align:baseline}
+.price-age-fresh{color:#16834f}
+.price-age-aging{color:#b66b13}
+.price-age-old{color:#b42318}
+.price-age-unknown{color:#667085}
+.price-age-legend{display:block;margin:4px 0 8px;font-size:10px;line-height:1.35;color:var(--muted)}
+.route-station-name{line-height:1.35;overflow-wrap:normal;word-break:normal}
+
+
+.local-recovery-banner{max-width:760px;margin:9px auto;padding:10px 12px;border:1px solid #b42318;border-left:4px solid #b42318;border-radius:10px;background:#fff0ee;color:#7a271a;font-size:12px;line-height:1.4}
+.local-recovery-banner strong,.local-recovery-banner span,.local-recovery-banner small{display:block;color:inherit}
+.local-recovery-banner strong{font-size:13px;margin-bottom:3px}
+.local-recovery-banner small{margin-top:4px;opacity:.9}
+body.local-state-readonly main .tab input,
+body.local-state-readonly main .tab select,
+body.local-state-readonly main .tab textarea,
+body.local-state-readonly main .tab button:not(#localRecoveryExport){pointer-events:none!important;opacity:.48!important;filter:grayscale(.45)}
+body.local-state-readonly main .tab button:not(#localRecoveryExport){cursor:not-allowed!important}
+body.local-state-readonly #localRecoveryExport{pointer-events:auto!important;opacity:1!important;filter:none!important}
+@media(max-width:430px){.local-recovery-banner{margin:7px;padding:9px 10px}}
+
+
+.boot-recovery-banner{max-width:760px;margin:9px auto;padding:10px 12px;border:1px solid #b54708;border-left:4px solid #b54708;border-radius:10px;background:#fff4e5;color:#7a2e0e;font-size:12px;line-height:1.4}
+.boot-recovery-banner strong,.boot-recovery-banner span,.boot-recovery-banner small{display:block;color:inherit}
+.boot-recovery-banner strong{font-size:13px;margin-bottom:3px}
+.boot-recovery-banner small{margin-top:4px;opacity:.9}
+@media(max-width:430px){.boot-recovery-banner{margin:7px;padding:9px 10px}}
+
+</style>
+</head>
+<body>
+<header>
+ <div class="head">
+  <div class="head-brand">
+   <img class="brand-icon" src="icon-192.png" alt="">
+   <div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div>
+  </div>
+  <div class="head-actions"><small class="app-version" id="appVersion">Avvio…</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
+ </div>
+</header>
+<div id="bootRecoveryBanner" class="boot-recovery-banner" role="alert" aria-live="assertive" hidden>
+ <strong>Avvio applicazione incompleto</strong>
+ <span id="bootRecoveryText">Il motore dell’app non è stato inizializzato correttamente. Le schede restano navigabili per consultare le informazioni disponibili.</span>
+ <small>Non cancellare i dati del browser e non disinstallare la PWA. Comunica questo messaggio per la diagnosi.</small>
+</div>
+<div id="localRecoveryBanner" class="local-recovery-banner" role="alert" aria-live="assertive" hidden>
+ <strong>Protezione dei dati locali attiva</strong>
+ <span id="localRecoveryBannerText">I dati locali richiedono un recupero prima di poter modificare o sincronizzare l’app.</span>
+ <small id="localRecoveryBannerHint">Non cancellare i dati del browser e non disinstallare la PWA. Esporta la copia originale prima di procedere.</small>
+</div>
+<dialog id="infoDialog" class="info-dialog" aria-labelledby="infoTitle">
+ <div class="info-dialog-head">
+  <div class="info-title-group"><img src="icon-192.png" alt="" class="info-logo"><div><small>GPL AUTOSTRADA · SANDERO</small><h2 id="infoTitle">Informazioni</h2></div></div>
+  <button type="button" id="infoClose" class="info-close" aria-label="Chiudi informazioni">×</button>
+ </div>
+ <div id="infoContent" class="info-dialog-content"></div>
+</dialog>
+<dialog id="priceEditDialog" class="price-edit-dialog" aria-labelledby="priceEditTitle">
+ <div class="price-edit-head"><div><small>AREA DI SERVIZIO</small><h2 id="priceEditTitle">Prezzo GPL</h2></div><button type="button" id="priceEditCancel" class="info-close" aria-label="Annulla modifica">×</button></div>
+ <div class="price-edit-body">
+  <b id="priceEditName"></b><small id="priceEditMeta" class="price-edit-meta"></small>
+  <label for="priceEditValue">Prezzo GPL €/L</label><input id="priceEditValue" type="number" min="0.300" max="3.000" step="0.001" inputmode="decimal" placeholder="Es. 0,899">
+  <small>Salvando, il prezzo diventa personale e viene protetto dalle importazioni successive. Potrai comunque autorizzare una futura sostituzione.</small>
+  <small id="priceEditError" class="er" aria-live="polite"></small>
+  <button type="button" class="pri" id="priceEditSave">Salva prezzo personale</button>
+  <button type="button" id="priceEditCancelBottom" class="price-edit-cancel-bottom">Annulla</button>
+ </div>
+</dialog>
+<dialog id="tripSurveyDialog" class="trip-survey-dialog" aria-labelledby="tripSurveyTitle">
+ <div class="trip-survey-head">
+  <div><small>STORICO VIAGGI · DATI MODIFICABILI</small><h2 id="tripSurveyTitle">Questionario viaggio</h2></div>
+  <button type="button" id="tripSurveyCancel" class="info-close" aria-label="Chiudi questionario">×</button>
+ </div>
+ <div class="trip-survey-body">
+  <input type="hidden" id="surveyTripId">
+  <div class="trip-survey-note">Puoi compilarlo anche in un secondo momento. I valori ripresi dall’ultimo questionario sono solo un promemoria: controllali e correggili per questo viaggio.</div>
+  <div class="trip-survey-grid">
+   <label>Climatizzatore
+    <select id="surveyClimate"><option value="">Non indicato</option><option value="yes">Sì, acceso</option><option value="no">No, spento</option><option value="partial">Solo in parte</option></select>
+   </label>
+   <label>Occupanti, guidatore compreso
+    <select id="surveyOccupants"><option value="">Non indicato</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+   </label>
+   <label>Bagagli
+    <select id="surveyLuggage"><option value="">Non indicato</option><option value="light">Pochi / leggeri</option><option value="normal">Normali</option><option value="full">Bagagliaio pieno</option></select>
+   </label>
+   <label>Numero totale di soste
+    <input id="surveyStops" type="number" min="0" max="12" step="1" inputmode="numeric" placeholder="Es. 2">
+   </label>
+   <label>Tempo totale delle soste (minuti)
+    <input id="surveyStopMinutes" type="number" min="0" max="1440" step="1" inputmode="numeric" placeholder="Es. 45">
+   </label>
+   <label>Tempo previsto Waze / Google Maps (HH:MM)
+    <input id="surveyExpectedDrive" type="text" inputmode="numeric" maxlength="6" placeholder="Es. 07:15">
+    <small>Solo guida prevista, senza soste. Il confronto sottrae le soste effettive che inserisci qui. Facoltativo: puoi aggiungerlo anche in seguito.</small>
+   </label>
+   <label>Partenza effettiva
+    <input id="surveyDeparture" type="datetime-local">
+   </label>
+   <label>Arrivo effettivo
+    <input id="surveyArrival" type="datetime-local">
+   </label>
+  </div>
+  <div id="surveyTimePreview" class="survey-time-preview" aria-live="polite">Inserisci partenza e arrivo per calcolare la durata.</div>
+  <div id="surveyDelayPrompt" class="survey-delay-prompt" hidden aria-live="polite"></div>
+  <div id="surveyDelayCauses" class="survey-delay-causes" hidden>
+   <b>Che cosa ha causato il ritardo?</b>
+   <div class="survey-delay-grid">
+    <label><input type="checkbox" data-delay-cause value="traffic"> Traffico / code</label>
+    <label><input type="checkbox" data-delay-cause value="accident"> Incidenti</label>
+    <label><input type="checkbox" data-delay-cause value="works"> Lavori / chiusure</label>
+    <label><input type="checkbox" data-delay-cause value="weather"> Maltempo</label>
+    <label><input type="checkbox" data-delay-cause value="stops"> Soste aggiuntive</label>
+    <label><input type="checkbox" data-delay-cause value="vehicle"> Problemi alla vettura</label>
+    <label><input type="checkbox" data-delay-cause value="other"> Altro</label>
+    <label><input type="checkbox" data-delay-cause value="none"> Nessun imprevisto / previsione non realistica</label>
+   </div>
+   <label>Nota facoltativa<textarea id="surveyDelayNote" rows="2" maxlength="500" placeholder="Breve annotazione, se utile"></textarea></label>
+  </div>
+  <div class="trip-survey-actions">
+   <button type="button" id="tripSurveySave" class="pri">Salva / aggiorna dati del viaggio</button>
+   <button type="button" id="tripSurveyCancelBottom" class="trip-survey-cancel-bottom">Chiudi e continua dopo</button>
+  </div>
+ </div>
+</dialog>
+<main>
+ <div id="offlineNotice" class="offline-notice" role="status" aria-live="polite" hidden></div>
+<section id="t-piano" class="tab">
+ <div class="card">
+  <div class="seg" id="dirs"><button data-d="GN">Genova → Napoli</button><button data-d="NG">Napoli → Genova</button></div>
+  <label class="fuel-gpl-label">Autonomia GPL sul cruscotto (km)<input id="ig" type="number" inputmode="numeric" placeholder="Es. 390"></label>
+  <label class="route-label" style="margin-top:8px">Dove ti trovi<select id="ip"></select></label>
+  <div class="g" style="margin-top:8px"><button class="pri" id="go">Calcola / aggiorna il piano</button><button id="printPreTrip" type="button">Report PRE-VIAGGIO</button></div>
+  <div id="tripLifecycleStatus" class="trip-lifecycle-status" role="status" aria-live="polite">Piano in preparazione. Calcola la sosta, poi avvia il viaggio quando parti davvero.</div>
+  <button class="pri start-trip-button" id="startTrip" type="button" disabled>▶ Avvia il viaggio</button>
+  <small class="trip-start-note">Calcolare o stampare il piano non avvia il viaggio. Premi «Avvia il viaggio» soltanto quando parti davvero.</small>
+  <details><summary>Altri parametri <span class="summary-note">benzina · margine · partenza</span></summary>
+   <div class="g" style="margin-top:8px">
+    <label class="fuel-petrol-label">Autonomia benzina (km) · facoltativa<input id="ib" type="number" inputmode="numeric" min="0" placeholder="Stima automatica se vuoto"></label>
+    <small class="full fuel-petrol-note">La benzina è un supporto di emergenza, non sostituisce la priorità GPL. Se lasci vuoto, l’app calcola una stima dal livello configurato: non la userà senza la tua conferma. La lettura del cruscotto prevale.</small>
+    <div class="full petrol-confirm-row"><input id="confirmPetrolEstimate" type="checkbox"><label for="confirmPetrolEstimate">Confermo la stima benzina configurata per questo viaggio</label></div><small id="petrolEstimateHint" class="full fuel-petrol-note" aria-live="polite"></small>
+    <label>Margine di sicurezza<select id="im"><option value=".2">Prudente +20%</option><option value=".1">+10%</option><option value=".3">Traffico/carico +30%</option><option value="0">0% · nessun margine aggiuntivo</option></select></label>
+    <label class="full">Orario di partenza<input id="idt" type="datetime-local"></label>
+    <label class="full">Contachilometri iniziale (opzionale)<input id="io" type="number" step="0.1" inputmode="decimal" placeholder="Es. 24.580,5"></label>
+   </div>
+  </details>
+ </div>
+ <div id="res"></div>
+ <details class="card"><summary>Aree e prezzi lungo il percorso</summary><small class="price-age-legend">Aggiornamento prezzo accanto al nome: verde 0–2 giorni · arancione 3–14 giorni · rosso oltre 14 giorni. MIMIT: comunicazione gestore; prezzi personali: ultima modifica/conferma; altre fonti: importazione.</small><div id="list"></div></details>
+</section>
+<section id="t-prezzi" class="tab" hidden>
+ <div class="card">
+  <h3>Prezzi automatici</h3>
+  <small>Prezzi GPL MIMIT: il file quotidiano riporta i prezzi in vigore alle 08:00 della data indicata in Estrazione; il Ministero precisa che il file viene pubblicato il giorno successivo. Se parti alle 07:00–08:00, l’app usa l’ultimo snapshot già pubblicato, che può quindi essere più vecchio di un giorno. La data esatta, la modalità self/servito e l’ultima comunicazione del gestore sono mostrate nel dettaglio. I prezzi inseriti o confermati da te sono protetti. Quando premi Aggiorna prezzi, se una nuova rilevazione li riguarda, puoi scegliere se mantenerli o sovrascriverli anche se più recenti.</small>
+  <button class="pri" id="auto">Aggiorna prezzi</button><div id="autor" aria-live="polite"></div>
+ </div>
+ <div class="card">
+  <h3>Aggiorna prezzi GPL</h3>
+  <small>Incolla la lista copiata da Autostrade. Importo solo prezzo GPL, nome e posizione dell’area e chiusure di area che toccano la fascia 07:00–22:00. Tutti gli altri carburanti e i servizi vengono ignorati.</small>
+  <div class="seg route-import" id="importDirs"><button type="button" data-import-dir="GN" class="on">Genova → Napoli</button><button type="button" data-import-dir="NG">Napoli → Genova</button></div>
+  <small>Direzione selezionata: <b id="importDirLabel">Genova → Napoli</b></small>
+  <textarea id="paste" placeholder="Incolla qui l’elenco completo di Autostrade.it…"></textarea>
+  <button class="pri" id="imp">Analizza e importa</button><div id="impr" aria-live="polite"></div>
+ </div>
+ <details class="card"><summary>Aggiungi area / prezzo manualmente</summary>
+  <small>Usa questa sezione soltanto per un’area mancante o un prezzo GPL da completare.</small>
+  <div class="g" style="margin-top:8px">
+   <label>Nome area<input id="an" placeholder="Es. Area di servizio…"></label><label>Autostrada<input id="ar" placeholder="A1, A11, A12…"></label>
+   <label>Direzione<select id="ad"><option value="GN">Genova → Napoli</option><option value="NG">Napoli → Genova</option></select></label><label>Km autostradale<input id="ak" type="number" step="0.1" inputmode="decimal" placeholder="Es. 535,6"></label>
+   <label class="full">Km da partenza (se noto)<input id="ap" type="number" step="0.1" inputmode="decimal" placeholder="Progressiva viaggio"></label><label class="full price-label">Prezzo GPL €/L<input id="ag" type="number" step="0.001" inputmode="decimal" placeholder="Es. 0,899"></label>
+   <label class="full source-label">Fonte del prezzo<select id="asrc"><option value="Prezzi Benzina">Prezzi Benzina</option><option value="Autostrade.it">Autostrade.it</option><option value="manuale">Inserimento manuale</option></select></label>
+  </div><button class="pri" id="addarea">Salva area e prezzo</button><div id="addr"></div>
+ </details>
+ <details class="card"><summary>Aree da verificare <span class="summary-note">prezzi da controllare · chiusure · disponibilità</span></summary><div id="ign"></div></details>
+</section>
+<section id="t-reg" class="tab" hidden>
+ <div class="card">
+  <h3>Registra un rifornimento</h3>
+  <div class="g">
+   <label>Carburante<select id="rf"><option>GPL</option><option>Benzina</option></select></label>
+   <label>Area<select id="rw"></select></label>
+   <label>Litri<input id="rl" type="number" step="0.01" inputmode="decimal" placeholder="Es. 38,50"></label>
+   <label>Totale pagato (€)<input id="rtot" type="number" step="0.01" inputmode="decimal" placeholder="Es. 34,62"></label>
+   <label>Prezzo effettivo €/L<input id="rp" type="number" step="0.001" inputmode="decimal" readonly></label>
+   <label>Quando<select id="rt"><option value="p" selected>Prima della partenza</option><option value="v">In viaggio</option></select></label>
+  </div>
+  <small id="pricehint" class="hint">Il prezzo effettivo viene calcolato dal totale pagato diviso i litri.</small>
+  <details><summary>Dati aggiuntivi per l’apprendimento</summary>
+   <div class="g" style="margin-top:8px">
+    <label>Contachilometri<input id="rodo" type="number" step="0.1" inputmode="decimal"></label><label>Km con questo carburante dall’ultimo pieno<input id="rkmFuel" type="number" step="0.1" inputmode="decimal"></label>
+    <label>Autonomia GPL all’arrivo<input id="rga" type="number" inputmode="numeric"></label><label>Autonomia benzina all’arrivo<input id="rba" type="number" inputmode="numeric"></label>
+    <label>GPL dopo rifornimento<input id="rg" type="number" inputmode="numeric"></label><label>Benzina dopo rifornimento<input id="rb" type="number" inputmode="numeric"></label>
+    <label class="full" style="display:flex;align-items:center;gap:8px;padding-top:6px"><input id="rfull" type="checkbox" style="width:20px;min-height:20px;margin:0"> Pieno fino allo scatto automatico</label>
+   </div>
+  </details>
+  <button class="pri" id="rs">Salva rifornimento</button><div id="learnHint" aria-live="polite"></div>
+ </div>
+ <div class="card"><h3 id="tripPanelTitle">Viaggio non avviato</h3><small id="noActiveTrip" class="hint">Calcolare il piano non avvia la sessione. I rifornimenti “Prima della partenza” non attivano il viaggio.</small><div id="sum"></div><div id="log"></div><button type="button" id="cancelTrip" class="delete-trip cancel-trip" hidden>Annulla viaggio e riparti da zero</button><small id="cancelTripHint" class="hint" hidden>L’annullamento non archivia il viaggio: elimina i dati della sessione e azzera l’apprendimento automatico non attribuibile con certezza a un singolo viaggio.</small>
+  <details id="tripCloseDetails" hidden><summary>Chiudi viaggio e registra tempi</summary>
+   <div class="g" style="margin-top:8px">
+    <label>Contachilometri finale<input id="endOdo" type="number" step="0.1" inputmode="decimal"></label>
+    <label>GPL residuo all’arrivo (km)<input id="endG" type="number" inputmode="numeric"></label>
+    <label>Benzina residua all’arrivo (km)<input id="endB" type="number" inputmode="numeric"></label>
+    <label>Tempo totale (soste comprese)<input id="endElapsed" type="text" inputmode="numeric" maxlength="6" placeholder="07:35" pattern="[0-9]{1,3}:[0-5][0-9]"></label>
+    <label class="full">Tempo effettivo di guida (opzionale)<input id="endDriving" type="text" inputmode="numeric" maxlength="6" placeholder="06:20" pattern="[0-9]{1,3}:[0-5][0-9]"></label>
+   </div>
+   <small>Inserisci la durata porta-a-porta, soste comprese. Se aggiungi il tempo di guida, l’app calcola entrambe le velocità medie.</small>
+   <div class="g" style="margin-top:8px"><button id="csv">Esporta CSV</button><button id="end" class="pri">Chiudi e archivia viaggio</button></div>
+  </details>
+ </div>
+ <details class="card"><summary>Preventivo e storico viaggi</summary><div id="prev"></div></details>
+</section>
+<section id="t-imp" class="tab" hidden>
+ <div class="card">
+  <h3>Sincronizzazione PC ↔ telefono</h3>
+  <small>Accedi con lo stesso account Google su PC e Samsung. Liste, prezzi personali, rifornimenti e apprendimento saranno nel tuo spazio privato.</small>
+  <div id="cloudStatus" class="hint" aria-live="polite">Controllo collegamento Firebase…</div>
+  <div class="cloud-actions"><button id="cloudLogin" class="pri" type="button">Accedi con Google</button><button id="cloudSync" type="button" hidden>Sincronizza ora</button><button id="cloudLogout" type="button" hidden>Esci dall’account</button></div>
+ </div>
+ <div class="card">
+  <h3>Dacia Sandero Stepway Extreme MY25 Eco-G 120</h3>
+  <div class="car-profile"><small>1.199 cm³ · 120 CV GPL · serbatoio STAKO T65006212: 62 L lordi / 49 L caricabili</small></div>
+  <details><summary>Parametri auto</summary><div class="g" id="sets" style="margin-top:8px"></div></details>
+  <details><summary>Apprendimento dai miei viaggi</summary><div class="hint" id="learningSummary"></div><div class="hint" id="learnInsights"></div><button id="applyLearned" type="button" class="pri">Applica consumi appresi</button></details>
+ </div>
+ <div class="card">
+  <details><summary>Backup e controllo integrità</summary>
+   <p class="sum-intro">Il backup contiene impostazioni, aree, prezzi personali, collegamenti, rifornimenti e dati di apprendimento. Conservalo in un luogo privato.</p>
+   <button id="backupExport" type="button" class="pri">Esporta backup completo</button><button id="localRecoveryExport" type="button" hidden>Scarica copia dei dati locali da recuperare</button><div id="backupStatus" aria-live="polite"></div>
+   <button id="dataCheck" type="button">Controlla integrità dei dati</button><div id="dataCheckResult" aria-live="polite"></div>
+  </details>
+ </div>
+</section>
+<section id="t-riepilogo" class="tab" hidden>
+ <div class="card">
+  <h3>Riepilogo GPL</h3>
+  <p class="sum-intro">Quadro dinamico costruito sui dati attualmente presenti nell’app: aree importate, prezzi aggiornati e prezzi confermati da te. Non è una copia statica del foglio Excel.</p>
+  <div id="summaryRoutes" aria-live="polite"></div>
+  <p class="sum-explain">BEST = tutte le aree con il prezzo GPL minimo corrente della rispettiva direzione, calcolato su tutti i dati validi (incluse le aree PB). Non è un'etichetta fissa: cambia automaticamente quando aggiorni o modifichi i prezzi; in caso di parità vengono indicate tutte le aree. RIF. = selezione dei prezzi più convenienti: nel tuo Excel corrisponde ai prezzi pari o inferiori alla media GPL della direzione e viene ricalcolata sui dati correnti. PB = area aggiunta manualmente da Prezzi Benzina perché non acquisita dalla lista Autostrade. Il confronto economico è calcolato su 50 L; è un riferimento uniforme e non modifica la capacità operativa STAKO di 49 L. Gli intervalli oltre 60 km sono evidenziati. L’andamento confronta soltanto rilevazioni dello stesso tipo (importate oppure inserite/pagate da te). La scheda Piano continua a scegliere la sosta considerando autonomia, margine e chiusure all’orario di arrivo.</p>
+ </div>
+</section>
+</main>
+<nav aria-label="Sezioni app">
+ <button data-t="piano" aria-label="Piano"><span class="nav-ico" aria-hidden="true">🧭</span><span class="nav-label">Piano</span></button>
+ <button data-t="prezzi" aria-label="Aree"><span class="nav-ico" aria-hidden="true">⛽</span><span class="nav-label">Aree</span></button>
+ <button data-t="reg" aria-label="Rifornimenti"><span class="nav-ico" aria-hidden="true">🧾</span><span class="nav-label">Riforn.</span></button>
+ <button data-t="imp" aria-label="Auto"><span class="nav-ico" aria-hidden="true">🚗</span><span class="nav-label">Auto</span></button>
+ <button data-t="riepilogo" aria-label="Riepilogo"><span class="nav-ico" aria-hidden="true">📊</span><span class="nav-label">Riepilogo</span></button>
+</nav>
+<script>
+/* Bootstrap di sicurezza: mantiene navigabili le schede anche se app.js non si carica o si interrompe durante l'avvio. */
+(function(){
+ const showBootError=(message)=>{
+  const box=document.getElementById('bootRecoveryBanner'),text=document.getElementById('bootRecoveryText');
+  if(text)text.textContent=String(message||'Errore di avvio non specificato').slice(0,420);
+  if(box)box.hidden=false;
+  const version=document.getElementById('appVersion');if(version)version.textContent='Avvio incompleto';
+ };
+ window.__gplBootError=showBootError;
+ window.__gplAppJsLoaded=false;
+ window.addEventListener('error',event=>{
+  const file=String(event.filename||'');
+  if(/(?:app\.js|area-name-normalization\.js)/i.test(file))showBootError(`Errore JavaScript durante il caricamento (${file.split('/').pop()||'script'}:${event.lineno||'?' }): ${event.message||'errore non specificato'}`);
+ });
+ window.addEventListener('unhandledrejection',event=>showBootError(`Errore asincrono durante l'avvio: ${event.reason?.message||event.reason||'errore non specificato'}`));
+ document.querySelectorAll('nav button').forEach(button=>button.addEventListener('click',()=>{
+  const target='t-'+button.dataset.t;
+  document.querySelectorAll('main .tab').forEach(panel=>panel.hidden=panel.id!==target);
+  document.querySelectorAll('nav button').forEach(item=>item.classList.toggle('on',item===button));
+ },true));
+})();
+</script>
+
+
+
+<script>window.GPL_FIREBASE_CONFIG=null;</script><script>
+'use strict';
+(function attachAreaNameNormalization(root) {
+  function normalizeMimitName(value) {
+    let key = String(value || '')
+      .toLowerCase()
+      .replace(/^\s*(?:(?:area|stazione)\s+(?:di\s+)?servizio|area\s+di\s+rifornimento|stazione\s+di\s+rifornimento)\s*/i, '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\([^)]*\)/g, '')
+      .replace(/[^a-z0-9]/g, '');
+    // Alias circoscritti e condivisi tra app e importatore.
+    key = key.replace(/^snicola(?=est|ovest)/, 'sannicola')
+      .replace(/^montediquiesa/, 'montequiesa');
+    return key;
+  }
+  const api = Object.freeze({ normalizeMimitName });
+  root.GPLAreaNormalization = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+</body></html>

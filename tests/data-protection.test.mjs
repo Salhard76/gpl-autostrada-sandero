@@ -168,7 +168,7 @@ test('la modalità recupero blocca le modifiche ma mantiene visibile l’avviso 
   assert.match(html, /body\.local-state-readonly #localRecoveryExport/);
   assert.match(app, /function updateRecoveryModeUI\(\)/);
   assert.match(app, /document\.body\?\.classList\.toggle\('local-state-readonly',blocked\)/);
-  assert.match(app, /function init\(\)\{\s*updateRecoveryModeUI\(\);/);
+  assert.match(app, /function init\(\)\{\s*\/\/ La navigazione viene collegata per prima[\s\S]*?bindNavigationSafely\(\);\s*updateRecoveryModeUI\(\);/);
 });
 
 

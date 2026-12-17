@@ -1,6 +1,6 @@
 
 'use strict';
-const APP_VERSION='2.21.1';
+const APP_VERSION='2.21.2';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
 const STATE_SCHEMA_VERSION=2,STATE_SCHEMA_KEY='gplapp.schemaVersion.v1',LOCAL_OWNER_UID_KEY='gplapp.localOwnerUid.v1',ACCOUNT_STATE_PREFIX='gplapp.account.';
 function accountStateKey(uid){return `${ACCOUNT_STATE_PREFIX}${encodeURIComponent(String(uid))}.state.v${STATE_SCHEMA_VERSION}`}
@@ -2580,7 +2580,23 @@ function ensureArnoStations(state=S){
  }
  return changed;
 }
+function reportAppBootError(error,context='Avvio applicazione'){
+ const message=`${context}: ${error?.message||String(error||'errore non specificato')}`;
+ console.error('[GPL Autostrada]',message,error);
+ if(typeof window.__gplBootError==='function')window.__gplBootError(message);
+ else{const box=$('#bootRecoveryBanner'),text=$('#bootRecoveryText');if(text)text.textContent=message;if(box)box.hidden=false;}
+}
+function bindNavigationSafely(){
+ $$('nav button').forEach(button=>{
+  button.onclick=()=>{
+   tab(button.dataset.t);
+   try{render()}catch(error){reportAppBootError(error,`Errore aprendo la scheda ${button.dataset.t}`)}
+  };
+ });
+}
 function init(){
+ // La navigazione viene collegata per prima: un errore successivo non deve rendere irraggiungibili le altre schede.
+ bindNavigationSafely();
  updateRecoveryModeUI();
  // In modalità recupero blocchiamo anche gli eventi da tastiera/click sui controlli:
  // il CSS evita l'interazione visiva, questo guard protegge dagli eventi sintetici o da tastiera.
@@ -2631,7 +2647,6 @@ function init(){
  });
  const versionLabel=$('#appVersion');if(versionLabel)versionLabel.textContent='v'+APP_VERSION;
  $('#idt').value=localDateTimeValue();departureManuallySet=false;$('#rt').value=isJourneyInProgress()?'v':'p';
- $$('nav button').forEach(b=>b.onclick=()=>{tab(b.dataset.t);render()});
  $$('#dirs button').forEach(b=>b.onclick=()=>{if(isJourneyInProgress()){alert('Non puoi cambiare tratta mentre il viaggio è in corso. Chiudi o annulla prima la sessione.');return}S.trip.dir=b.dataset.d;S.trip.pos=0;S.trip.status='planned';S.trip.startedAt=null;S.trip.planPreview=null;S.trip.planDepartureAt=null;S.trip.departureAt=null;S.trip.bEstimateConfirmed=false;clearRoutePositionDraft();S.trip.lastPlan=null;S.trip.initialEstimate=null;S.trip.startOdo=null;save();$('#res').innerHTML='';render()});
  $('#go').onclick=calc;$('#startTrip')?.addEventListener('click',startJourney);$('#printPreTrip')?.addEventListener('click',printPreTripReport);
  $('#confirmPetrolEstimate')?.addEventListener('change',e=>{S.trip.bEstimateConfirmed=e.target.checked===true;save();invalidatePlan();});$('#idt').addEventListener('input',()=>{departureManuallySet=true;invalidatePlan()});$('#idt').addEventListener('change',()=>{departureManuallySet=true;invalidatePlan()});
@@ -2725,5 +2740,18 @@ function init(){
  $('#csv').onclick=()=>{const cols=['data','carburante','litri','prezzo_eur_l','totale_eur','dove','contachilometri','pieno','prezzo_riferimento_eur_l','km_percorso_da_ultimo_rifornimento','km_contachilometri_da_ultimo_rifornimento','sosta_prevista','distanza_prevista_km','litri_previsti','autonomia_gpl_prevista_all_arrivo_km','autonomia_gpl_reale_all_arrivo_km','autonomia_benzina_prevista_all_arrivo_km','autonomia_benzina_reale_all_arrivo_km'];const rows=S.log.map(x=>{const c=S.learn.comparisons.find(y=>y.t===x.comparison);return[new Date(x.t).toISOString(),x.f,x.L,x.p,costOf(x),x.w,x.odo??'',x.full?'si':'no',x.quote??'',x.routeDelta??'',x.odometerDelta??'',c?.plannedStation??'',c?.plannedDistance??'',c?.plannedLitres??'',c?.predictedArrivalG??'',c?.actualArrivalG??'',c?.predictedArrivalB??'',c?.actualArrivalB??''].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')});const csv=[cols.join(';'),...rows].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rifornimenti-e-confronto-stime.csv';a.click();URL.revokeObjectURL(a.href)};
  tab('piano');render();if(localStateWarning&&!localStateRecoveryAlerted){localStateRecoveryAlerted=true;setTimeout(()=>alert(localStateWarning),80)}if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});initCloud();
 }
-if(ensureArnoStations())persistLocal(true,false);
-init();
+let arnoBootstrapError=null;
+try{if(ensureArnoStations())persistLocal(true,false)}catch(error){arnoBootstrapError=error;reportAppBootError(error,'Normalizzazione iniziale delle aree');}
+try{
+ init();
+ window.__gplAppJsLoaded=true;
+ const versionLabel=$('#appVersion');if(versionLabel)versionLabel.textContent='v'+APP_VERSION;
+ const bootBanner=$('#bootRecoveryBanner');if(bootBanner&&!arnoBootstrapError)bootBanner.hidden=true;
+ document.documentElement.dataset.appBoot='ready';
+ if(arnoBootstrapError)reportAppBootError(arnoBootstrapError,'Normalizzazione iniziale delle aree: app avviata in modalità degradata');
+}catch(error){
+ reportAppBootError(error,'Avvio applicazione interrotto');
+ // La barra inferiore resta comunque attiva per consentire di cambiare scheda e leggere la diagnosi.
+ bindNavigationSafely();
+ document.documentElement.dataset.appBoot='partial';
+}
