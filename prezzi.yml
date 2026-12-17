@@ -17,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # La validazione dell'app è indipendente: un suo errore non blocca il dataset MIMIT.
+  # La validazione dell’app è indipendente: un suo errore non blocca il dataset MIMIT.
   app-validation:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -33,11 +33,11 @@ jobs:
         run: |
           node --check app.js
           node --check sw.js
-          node --test tests/app-review.test.mjs tests/sw.test.mjs
+          node --test tests/app-review.test.mjs tests/mobile-layout.test.mjs tests/price-freshness.test.mjs tests/sw.test.mjs tests/trip-history.test.mjs tests/trip-lifecycle.test.mjs tests/trip-survey.test.mjs
 
   prezzi:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:

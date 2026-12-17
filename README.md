@@ -1,6 +1,6 @@
-# GPL Autostrada Sandero · v2.20.9
+# GPL Autostrada Sandero · v2.21.0
 
-La v2.20.9 separa la **preparazione del Piano** dall’**avvio effettivo del viaggio**. Puoi calcolare, aggiornare e stampare il Piano più volte senza aprire una sessione di viaggio. Quando parti davvero, torna alla scheda Piano e premi **Avvia il viaggio**. Solo da quel momento rifornimenti, posizione e campioni operativi vengono associati alla sessione attiva.
+La v2.21.0 mantiene separati la **preparazione del Piano** e l’**avvio effettivo del viaggio** e aggiunge la data sintetica di aggiornamento del prezzo accanto a ogni area nel Piano e nel report PRE-VIAGGIO. Puoi calcolare, aggiornare e stampare il Piano più volte senza aprire una sessione di viaggio. Quando parti davvero, torna alla scheda Piano e premi **Avvia il viaggio**. Solo da quel momento rifornimenti, posizione e campioni operativi vengono associati alla sessione attiva.
 
 ## Procedura consigliata
 
@@ -23,3 +23,12 @@ Dallo Storico apri **Completa dati** o **Modifica dati**. Puoi registrare climat
 ## Sicurezza dei dati
 
 Prezzi personali, impostazioni dell’auto, aree e dati storici esistenti vengono mantenuti. Firebase e le regole Firestore non sono modificati. `prezzi.json` è escluso dal pacchetto e non deve essere sovrascritto durante il caricamento su GitHub.
+
+
+## Data di aggiornamento dei prezzi
+
+Nelle aree della scheda Piano e nel report PRE-VIAGGIO, accanto al nome è mostrata l’età del dato tra parentesi, senza orario: verde fino a 2 giorni, arancione da 3 a 14 giorni, rosso oltre 14 giorni; grigio se la data non è disponibile. Per i prezzi MIMIT viene usata la data/ora comunicata dal gestore (non la generazione del file); per i prezzi manuali la data di inserimento o conferma; per gli altri import la data associata al prezzo importato. I giorni sono calcolati secondo il calendario Europe/Rome.
+
+## Aggiornamento automatico MIMIT
+
+Il workflow attivo è `.github/workflows/prezzi.yml` (il file `prezzi.yml` nella radice è soltanto una copia di riferimento). Usa Node 24, verifica separatamente l’app e il parser prezzi, scarica i due CSV come coppia con retry, accetta fino a un giorno di disallineamento tra anagrafica e prezzi, blocca snapshot arretrati o coperture anomale e non riscrive il file se cambia soltanto `generatedAt`. È pianificato alle 06:20 e alle 10:00 nel fuso `Europe/Rome`; è disponibile anche l’avvio manuale da GitHub Actions.

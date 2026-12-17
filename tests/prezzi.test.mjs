@@ -7,7 +7,9 @@ import {
   parseSnapshotTimestamp,
   dateInRome,
   buildMimitPrices,
-  collapseDuplicatePhysicalStations
+  collapseDuplicatePhysicalStations,
+  validateDatasetForPublication,
+  hasMaterialDatasetChanges
 } from '../scripts/prezzi.mjs';
 
 const registry = `Estrazione del 2026-12-10
@@ -132,3 +134,30 @@ test('il report MIMIT conserva esempi delle righe anagrafiche anomale', () => {
 
 
 
+
+
+test('la pubblicazione accetta il nuovo snapshot recente e con copertura valida',()=>{
+ const dataset={estrazione:'2026-12-16',impianti:Array.from({length:200},(_,i)=>({id:String(i),gpl:.899})),generatedAt:'2026-12-17T06:20:00+01:00'};
+ const result=validateDatasetForPublication(dataset,dataset.generatedAt,null);
+ assert.equal(result.snapshotAgeDays,1);
+ assert.equal(result.stationCount,200);
+});
+
+test('la pubblicazione blocca uno snapshot più vecchio di quello già pubblicato',()=>{
+ const previous={estrazione:'2026-12-16',impianti:Array.from({length:200},(_,i)=>({id:String(i)}))};
+ const next={estrazione:'2026-12-15',impianti:Array.from({length:200},(_,i)=>({id:String(i)}))};
+ assert.throws(()=>validateDatasetForPublication(next,'2026-12-17T10:00:00+01:00',previous),/più vecchio/);
+});
+
+test('la pubblicazione blocca una copertura GPL improvvisamente incompleta',()=>{
+ const previous={estrazione:'2026-12-16',impianti:Array.from({length:250},(_,i)=>({id:String(i)}))};
+ const next={estrazione:'2026-12-17',impianti:Array.from({length:170},(_,i)=>({id:String(i)}))};
+ assert.throws(()=>validateDatasetForPublication(next,'2026-12-17T10:00:00+01:00',previous,100),/Copertura GPL sospetta/);
+});
+
+test('un aggiornamento che cambia soltanto generatedAt non modifica il dataset pubblicato',()=>{
+ const previous={estrazione:'2026-12-16',impianti:[{id:'1',gpl:.899}],generatedAt:'2026-12-17T06:20:00+01:00'};
+ const next={...previous,generatedAt:'2026-12-17T10:00:00+01:00'};
+ assert.equal(hasMaterialDatasetChanges(next,previous),false);
+ assert.equal(hasMaterialDatasetChanges({...next,impianti:[{id:'1',gpl:.909}]},previous),true);
+});

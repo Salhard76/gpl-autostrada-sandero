@@ -411,6 +411,16 @@ nav button.on .nav-ico{transform:translateY(-1px)}
 .history-trip-main{min-width:0;flex:1 1 190px}
 @media(max-width:480px){.trip-survey-dialog{width:calc(100vw - 16px);max-height:94dvh;border-radius:14px}.trip-survey-body{max-height:calc(94dvh - 60px);padding:10px 11px calc(12px + env(safe-area-inset-bottom))}.trip-survey-grid{grid-template-columns:minmax(0,1fr)}.survey-delay-grid{grid-template-columns:minmax(0,1fr)}.history-trip{align-items:flex-start;flex-direction:column}.history-trip-actions{width:100%;justify-content:stretch}.history-trip-actions button{flex:1 1 120px}.history-trip-main{width:100%}}
 
+
+/* Età del prezzo, sempre senza orario e nel fuso Europe/Rome. */
+.price-age-inline{display:inline-block;font-size:.78em;font-weight:700;margin-left:4px;white-space:nowrap;vertical-align:baseline}
+.price-age-fresh{color:#16834f}
+.price-age-aging{color:#b66b13}
+.price-age-old{color:#b42318}
+.price-age-unknown{color:#667085}
+.price-age-legend{display:block;margin:4px 0 8px;font-size:10px;line-height:1.35;color:var(--muted)}
+.route-station-name{line-height:1.35;overflow-wrap:normal;word-break:normal}
+
 </style>
 </head>
 <body>
@@ -420,7 +430,7 @@ nav button.on .nav-ico{transform:translateY(-1px)}
    <img class="brand-icon" src="icon-192.png" alt="">
    <div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div>
   </div>
-  <div class="head-actions"><small class="app-version" id="appVersion">v2.20.9</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
+  <div class="head-actions"><small class="app-version" id="appVersion">v2.21.0</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
  </div>
 </header>
 <dialog id="infoDialog" class="info-dialog" aria-labelledby="infoTitle">
@@ -521,7 +531,7 @@ nav button.on .nav-ico{transform:translateY(-1px)}
   </details>
  </div>
  <div id="res"></div>
- <details class="card"><summary>Aree e prezzi lungo il percorso</summary><div id="list"></div></details>
+ <details class="card"><summary>Aree e prezzi lungo il percorso</summary><small class="price-age-legend">Aggiornamento prezzo accanto al nome: verde 0–2 giorni · arancione 3–14 giorni · rosso oltre 14 giorni. MIMIT: comunicazione gestore; prezzi personali: ultima modifica/conferma; altre fonti: importazione.</small><div id="list"></div></details>
 </section>
 <section id="t-prezzi" class="tab" hidden>
  <div class="card">

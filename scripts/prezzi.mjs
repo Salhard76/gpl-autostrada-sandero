@@ -1,6 +1,6 @@
 // Genera prezzi.json dai dati aperti MIMIT (Osservaprezzi carburanti, IODL 2.0).
 // Conserva soltanto impianti autostradali con GPL. Node 20+, nessuna dipendenza esterna.
-import { writeFile, rename } from 'node:fs/promises';
+import { readFile, writeFile, rename } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -8,7 +8,9 @@ const { normalizeMimitName } = require('../area-name-normalization.js');
 
 const BASE = process.env.MIMIT_BASE || 'https://www.mimit.gov.it/images/exportCSV/';
 const OUT = process.env.PREZZI_OUT || 'prezzi.json';
-const MIN_STATIONS = Number(process.env.MIMIT_MIN_STATIONS || 30);
+const MIN_STATIONS = Number(process.env.MIMIT_MIN_STATIONS || 180);
+const MAX_SNAPSHOT_AGE_DAYS = 3;
+const MIN_PREVIOUS_COVERAGE = 0.70;
 
 export function parseDelimited(text, delimiter) {
   const rows = [];
@@ -306,45 +308,133 @@ export function buildMimitPrices(registryText, pricesText, generatedAt = new Dat
 }
 
 async function download(name) {
-  const response = await fetch(BASE + name, { headers: { 'User-Agent': 'Mozilla/5.0 (gpl-autostrada)' } });
+  const response = await fetch(BASE + name, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (gpl-autostrada)' },
+    signal: AbortSignal.timeout(45_000)
+  });
   if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
-  return response.text();
+  const text = await response.text();
+  if (text.trim().length < 100 || /^\s*(?:<!doctype\s+html|<html)/i.test(text)) {
+    throw new Error(`${name}: risposta vuota o non CSV (possibile pagina di errore MIMIT).`);
+  }
+  return text;
 }
 
 async function downloadWithRetry(name) {
+  let lastError;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try { return await download(name); }
     catch (error) {
-      if (attempt === 3) throw error;
-      await new Promise(resolve => setTimeout(resolve, 5_000 * attempt));
+      lastError = error;
+      if (attempt === 3) break;
+      const waitMs = 5_000 * (2 ** (attempt - 1));
+      console.warn(`${name}: tentativo ${attempt}/3 non riuscito (${error.message}); nuovo tentativo tra ${waitMs / 1000}s.`);
+      await new Promise(resolve => setTimeout(resolve, waitMs));
     }
+  }
+  throw new Error(`${name}: download fallito dopo 3 tentativi. ${lastError?.message || ''}`);
+}
+
+function dayNumber(date) {
+  const match = String(date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return NaN;
+  const [, y, m, d] = match.map(Number);
+  const value = Date.UTC(y, m - 1, d);
+  const check = new Date(value);
+  return check.getUTCFullYear() === y && check.getUTCMonth() === m - 1 && check.getUTCDate() === d
+    ? Math.floor(value / DAY_MS) : NaN;
+}
+
+export function validateDatasetForPublication(dataset, generatedAt, previous = null, minStations = MIN_STATIONS) {
+  const today = dateInRome(generatedAt);
+  const todayDay = dayNumber(today), snapshotDay = dayNumber(dataset?.estrazione);
+  if (!Number.isFinite(todayDay) || !Number.isFinite(snapshotDay)) {
+    throw new Error('Data di generazione o data snapshot MIMIT non valida.');
+  }
+  const snapshotAgeDays = todayDay - snapshotDay;
+  if (snapshotAgeDays < 0 || snapshotAgeDays > MAX_SNAPSHOT_AGE_DAYS) {
+    throw new Error(`Snapshot MIMIT non recente: ${dataset.estrazione} (età ${snapshotAgeDays} giorni). prezzi.json non aggiornato.`);
+  }
+  const stationCount = Array.isArray(dataset?.impianti) ? dataset.impianti.length : 0;
+  if (stationCount < minStations) {
+    throw new Error(`Solo ${stationCount} impianti autostradali con GPL: soglia minima ${minStations}; prezzi.json non aggiornato.`);
+  }
+  if (previous?.estrazione) {
+    const previousDay = dayNumber(previous.estrazione);
+    if (!Number.isFinite(previousDay)) throw new Error('Il prezzi.json precedente contiene una data snapshot non valida: aggiornamento bloccato per sicurezza.');
+    if (snapshotDay < previousDay) {
+      throw new Error(`Il nuovo snapshot (${dataset.estrazione}) è più vecchio di quello già pubblicato (${previous.estrazione}): aggiornamento bloccato.`);
+    }
+    const previousCount = Array.isArray(previous.impianti) ? previous.impianti.length : 0;
+    if (previousCount >= minStations && stationCount < Math.ceil(previousCount * MIN_PREVIOUS_COVERAGE)) {
+      throw new Error(`Copertura GPL sospetta: ${stationCount} impianti contro ${previousCount} precedenti. Aggiornamento bloccato per non pubblicare un archivio incompleto.`);
+    }
+  }
+  return { snapshotAgeDays, stationCount };
+}
+
+export function hasMaterialDatasetChanges(next, previous) {
+  if (!previous) return true;
+  const stripGeneratedAt = value => {
+    if (!value || typeof value !== 'object') return value;
+    const { generatedAt, ...stable } = value;
+    return stable;
+  };
+  return JSON.stringify(stripGeneratedAt(next)) !== JSON.stringify(stripGeneratedAt(previous));
+}
+
+async function readPreviousDataset(output) {
+  try {
+    const raw = await readFile(output, 'utf8');
+    const previous = JSON.parse(raw);
+    if (!previous || !Array.isArray(previous.impianti) || !previous.estrazione) {
+      throw new Error('struttura non riconosciuta');
+    }
+    return previous;
+  } catch (error) {
+    if (error?.code === 'ENOENT') return null;
+    throw new Error(`Il prezzi.json già pubblicato non è leggibile (${error.message}). Non lo sovrascrivo.`);
   }
 }
 
 export async function runMimitImport({ output = OUT, generatedAt = new Date().toISOString() } = {}) {
-  const [registryText, pricesText] = await Promise.all([
-    downloadWithRetry('anagrafica_impianti_attivi.csv'),
-    downloadWithRetry('prezzo_alle_8.csv')
-  ]);
-  const dataset = buildMimitPrices(registryText, pricesText, generatedAt);
-  const todayInRome = dateInRome(generatedAt);
-  const todayMid = Date.parse(todayInRome + 'T12:00:00Z'), snapshotMid = Date.parse(dataset.estrazione + 'T12:00:00Z');
-  const snapshotAgeDays = Math.round((todayMid - snapshotMid) / 86_400_000);
-  if (snapshotAgeDays < 0 || snapshotAgeDays > 3) {
-    throw new Error(`Snapshot MIMIT non recente: ${dataset.estrazione} (età ${snapshotAgeDays} giorni). prezzi.json non aggiornato.`);
+  let dataset, lastError;
+  // Scarichiamo i due CSV come coppia: se le estrazioni non sono allineate,
+  // rileggiamo entrambi invece di combinare silenziosamente due pubblicazioni.
+  for (let pairAttempt = 1; pairAttempt <= 3; pairAttempt++) {
+    try {
+      const [registryText, pricesText] = await Promise.all([
+        downloadWithRetry('anagrafica_impianti_attivi.csv'),
+        downloadWithRetry('prezzo_alle_8.csv')
+      ]);
+      dataset = buildMimitPrices(registryText, pricesText, generatedAt);
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (pairAttempt === 3) break;
+      const waitMs = 10_000 * pairAttempt;
+      console.warn(`Coppia CSV MIMIT non coerente al tentativo ${pairAttempt}/3: ${error.message}. Riprovo entrambi i file tra ${waitMs / 1000}s.`);
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
   }
-  if (dataset.impianti.length < MIN_STATIONS) {
-    throw new Error(`Solo ${dataset.impianti.length} impianti autostradali con GPL: dati sospetti, ${output} non aggiornato.`);
+  if (!dataset) throw lastError || new Error('Impossibile costruire la coppia di file MIMIT.');
+
+  const previous = await readPreviousDataset(output);
+  const quality = validateDatasetForPublication(dataset, generatedAt, previous);
+  if (previous && !hasMaterialDatasetChanges(dataset, previous)) {
+    console.log(`Nessuna variazione sostanziale: snapshot ${dataset.estrazione}, ${quality.stationCount} impianti GPL. Mantengo il file esistente senza generare un commit inutile.`);
+    return previous;
   }
+
   const tempFile = `${output}.tmp`;
   await writeFile(tempFile, JSON.stringify(dataset) + '\n', 'utf8');
   await rename(tempFile, output);
-  console.log(`${output}: ${dataset.impianti.length} impianti autostradali con GPL; snapshot prezzi ${dataset.estrazione} alle 08:00 Europe/Rome; generato ${dataset.generatedAt}.`);
-  if(dataset.disallineamentoAnagraficaGiorni)console.warn(`Anagrafica MIMIT ${dataset.anagraficaEstrazione} disallineata di ${dataset.disallineamentoAnagraficaGiorni} giorno/i; la data di riferimento resta quella dei prezzi.`);
-  console.log(`Modalità self/servito distinte; ${dataset.statistiche.prezziScartati} prezzi anomali scartati; ${dataset.statistiche.righeCSVAnomaleAnagrafica + dataset.statistiche.righeCSVAnomalePrezzi} righe CSV anomale.`);
+  console.log(`${output}: ${quality.stationCount} impianti autostradali con GPL; snapshot prezzi ${dataset.estrazione} alle 08:00 Europe/Rome; generato ${dataset.generatedAt}.`);
+  if (dataset.disallineamentoAnagraficaGiorni) console.warn(`Anagrafica MIMIT ${dataset.anagraficaEstrazione} disallineata di ${dataset.disallineamentoAnagraficaGiorni} giorno/i; la data di riferimento resta quella dei prezzi.`);
+  console.log(`Copertura dati: ${dataset.statistiche.righeGPL} righe GPL, ${dataset.statistiche.prezziScartati} prezzi anomali scartati, ${dataset.statistiche.righeCSVAnomaleAnagrafica + dataset.statistiche.righeCSVAnomalePrezzi} righe CSV anomale.`);
   return dataset;
 }
-
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   runMimitImport().catch(error => { console.error(error); process.exitCode = 1; });
 }

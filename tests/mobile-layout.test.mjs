@@ -31,12 +31,15 @@ test('la versione mobile aggiorna cache e versione applicazione', () => {
 });
 
 
-test('la descrizione MIMIT della lista aree non può allargare la colonna prezzo', () => {
+test('la data del prezzo compare accanto al nome senza creare una colonna che comprime la scheda', () => {
   const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
-  assert.match(html, /\.route-list-row\s*\{[^}]*grid-template-columns:minmax\(0,1fr\) auto/s);
-  assert.match(html, /\.route-list-row>\.route-price-age\s*\{[^}]*grid-column:1\/-1/s);
-  assert.match(html, /\.route-list-row>\.route-price-age\s*\{[^}]*white-space:normal/s);
-  assert.match(app, /class="pr route-price"[^>]*>\$\{priceOK\(x\.gpl\)[\s\S]*?<\/div><small class="route-price-age/);
+  assert.match(app, /class="route-station-name">\$\{esc\(x\.name\)\} \$\{priceAgeInlineHtml\(x\)\}/);
+  assert.match(app, /<td><b>\$\{esc\(x\.name\)\} \$\{priceAgeInlineHtml\(x\)\}<\/b>/);
+  assert.match(html, /\.price-age-fresh\{color:#16834f\}/);
+  assert.match(html, /\.price-age-aging\{color:#b66b13\}/);
+  assert.match(html, /\.price-age-old\{color:#b42318\}/);
+  assert.match(app, /Età del prezzo tra parentesi: verde 0–2 giorni/);
+  assert.doesNotMatch(app, /<small class="route-price-age/);
 });
 
 

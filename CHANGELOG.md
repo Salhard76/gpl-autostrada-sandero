@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v2.21.0 — controllo workflow MIMIT e data prezzo nelle aree (17 dicembre 2026)
+
+- Aggiornato il workflow GitHub attivo `.github/workflows/prezzi.yml`: due esecuzioni giornaliere alle 06:20 e 10:00 Europe/Rome, avvio manuale, Node 24 e azioni aggiornate. Il job MIMIT è separato dalla validazione dell’app, così i test dell’interfaccia non bloccano la pubblicazione del listino.
+- Rafforzato il parser MIMIT: download con timeout e retry, download ripetuto della coppia CSV in caso di disallineamento, validazione della data snapshot, soglia minima impianti GPL, controllo della copertura rispetto al precedente `prezzi.json`, blocco dei rollback e nessun commit se cambia soltanto `generatedAt`.
+- Verificato il parser con i due CSV MIMIT caricati dall’utente: estrazione 16/12/2026, anagrafica 16/12/2026, 284 impianti autostradali con GPL, 291 righe GPL, 0 prezzi scartati e 6 duplicati fisici accorpati.
+- Aggiunta accanto al nome di ogni area nella scheda Piano e nel report PRE-VIAGGIO l’età del prezzo tra parentesi, senza orario: verde 0–2 giorni, arancione 3–14 giorni, rosso oltre 14 giorni, grigio se non disponibile. MIMIT usa la comunicazione del gestore (se assente, la data snapshot); prezzo personale l’ultima modifica/conferma; altre fonti il timestamp importato.
+- Rimossa dalla riga del Piano la vecchia dicitura con data/ora estesa per evitare duplicazioni e mantenere una visualizzazione compatta.
+- Versione interfaccia, `APP_VERSION`, cache Service Worker e documentazione allineate a 2.21.0.
+- Verifica locale: **111/111 test automatici superati**; sintassi app/parser/service worker, parsing YAML dei due workflow, 115 ID HTML univoci e 106 riferimenti statici JS presenti. Parser provato anche sui CSV MIMIT reali caricati dall’utente.
+- Firebase, regole Firestore, dati personali e `prezzi.json` non modificati/inclusi nel pacchetto.
+
 ## v2.20.9 — preparazione del piano separata dall’avvio del viaggio (16 dicembre 2026)
 
 - **Calcola / aggiorna il piano** prepara o ricalcola una simulazione senza avviare la sessione. Il risultato viene conservato come anteprima (`planPreview`).
