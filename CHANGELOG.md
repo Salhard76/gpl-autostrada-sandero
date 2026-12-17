@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## v2.21.1 — protezione dati locali e separazione account (17 dicembre 2026)
+
+- Aggiunta `schemaVersion` esplicita allo stato locale e alle sezioni sincronizzate con Firestore; le migrazioni locali creano una copia preventiva prima di trasformare lo schema.
+- Il caricamento dei dati locali non riparte più silenziosamente da zero in caso di JSON illeggibile o schema futuro: tenta le copie di sicurezza, conserva il contenuto originale, blocca salvataggi/sincronizzazione e mostra un avviso persistente con esportazione del contenuto raw.
+- Introdotti archivi locali separati per UID Google. Al primo accesso l’archivio legacy viene associato al primo account esplicitamente autenticato; i successivi cambi account salvano il vecchio archivio e caricano quello del nuovo UID senza fondere i dati.
+- Le risposte Firebase avviate da un account precedente non possono essere applicate dopo un cambio account; le sincronizzazioni del nuovo account vengono accodate.
+- Le scritture Firestore vengono omesse quando i documenti non hanno modifiche sostanziali (il solo `updatedAt` non conta), riducendo scritture e conflitti inutili.
+- Corretta l’etichetta della provenienza prezzo: distingue fonte dell’area e origine del prezzo attivo, dando priorità alla provenienza esplicita del prezzo invece di dedurla dalla presenza dell’area su PB.
+- Aggiunti test di protezione dati, cambio account, race di autenticazione, provenienza prezzi e modalità di recupero; il workflow applicativo include anche la nuova suite. Verifica finale locale: **125/125 test automatici superati**.
+- Firebase config e regole Firestore non modificati. `prezzi.json` escluso dal pacchetto. Cache Service Worker aggiornata a `gpl-v2-21-1`.
+
 ## v2.21.0 — controllo workflow MIMIT e data prezzo nelle aree (17 dicembre 2026)
 
 - Aggiornato il workflow GitHub attivo `.github/workflows/prezzi.yml`: due esecuzioni giornaliere alle 06:20 e 10:00 Europe/Rome, avvio manuale, Node 24 e azioni aggiornate. Il job MIMIT è separato dalla validazione dell’app, così i test dell’interfaccia non bloccano la pubblicazione del listino.

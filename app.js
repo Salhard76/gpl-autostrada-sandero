@@ -1,11 +1,23 @@
 
 'use strict';
-const APP_VERSION='2.21.0';
+const APP_VERSION='2.21.1';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],STEP=.5,KEY='gplapp.v1',DAY=864e5,STOP_MIN=15;
+const STATE_SCHEMA_VERSION=2,STATE_SCHEMA_KEY='gplapp.schemaVersion.v1',LOCAL_OWNER_UID_KEY='gplapp.localOwnerUid.v1',ACCOUNT_STATE_PREFIX='gplapp.account.';
+function accountStateKey(uid){return `${ACCOUNT_STATE_PREFIX}${encodeURIComponent(String(uid))}.state.v${STATE_SCHEMA_VERSION}`}
+function accountCloudTsKey(uid){return `${ACCOUNT_STATE_PREFIX}${encodeURIComponent(String(uid))}.cloudModifiedAt.v1`}
+function accountSchemaKey(uid){return `${ACCOUNT_STATE_PREFIX}${encodeURIComponent(String(uid))}.schemaVersion.v1`}
+function currentStateStorageKey(){return typeof activeStateStorageKey==='string'&&activeStateStorageKey?activeStateStorageKey:KEY}
+function safeLocalGet(key){try{return localStorage.getItem(key)}catch(e){return null}}
+let localStateWarning='',localStateRecoveryBlocked=false,localStateRecoveryAlerted=false,localStateCorruptRaw='';
+let activeLocalUid=safeLocalGet(LOCAL_OWNER_UID_KEY)||'';
+let activeStateStorageKey=activeLocalUid?accountStateKey(activeLocalUid):KEY;
+let activeCloudLocalTsKey=activeLocalUid?accountCloudTsKey(activeLocalUid):'gplapp.cloud.localModifiedAt.v1';
+let activeSchemaStorageKey=activeLocalUid?accountSchemaKey(activeLocalUid):STATE_SCHEMA_KEY;
+// Progressive di riferimento dalle coordinate di partenza/arrivo fornite: aggiornare e testare insieme se cambia il percorso.
 const ROUTE_TOTAL={GN:702.6,NG:710.7};
 const routeTotal=dir=>ROUTE_TOTAL[dir]??ROUTE_TOTAL.GN;
 const CLOUD_LOCAL_TS_KEY='gplapp.cloud.localModifiedAt.v1';
-const cloud={app:null,auth:null,db:null,user:null,ready:false,syncing:false,dirty:false,timer:null,applying:false,lastSync:0,error:'',localUpdatedAt:0};
+const cloud={app:null,auth:null,db:null,user:null,ready:false,accountReady:true,authEpoch:0,pendingUserSync:false,syncing:false,dirty:false,timer:null,applying:false,lastSync:0,error:'',localUpdatedAt:0};
 const SEED=[['GN','Riviera Sud','A12',48.7,49.9,.989,'a'],['GN','Magra Ovest (PB)','A12',96.5,97.6,.899,'x'],['GN','Serravalle Sud','A11',35.5,189.8,.969,'a'],['GN','Arno Ovest','A1',321.5,261.1,.929,'a'],['GN','Badia Al Pino Ovest','A1',362.3,301.9,.939,'a'],['GN','Montepulciano Ovest','A1',395,334.6,.899,'a'],['GN','Tevere Ovest','A1',464.7,404.5,.899,'a'],['GN','Giove Ovest','A1',481.1,420.9,.999,'a'],['GN','Flaminia Ovest','A1',509.1,449.1,.84,'a'],['GN','Mascherone Ovest','A1',535.6,475.7,.899,'a'],['GN','Prenestina Ovest','A1',566.1,506.4,.909,'a'],['GN','La Macchia Ovest','A1',610.9,551.5,.959,'a'],['GN','Casilina Ovest','A1',659.5,599.8,.979,'a'],['GN','Teano Ovest','A1',708.4,649.1,.969,'a'],
 ['NG','San Nicola Est','A1',737.2,23.5,.943,'a'],['NG','Teano Est','A1',708.4,52.4,.899,'a'],['NG','Casilina Est','A1',659.5,101.8,.908,'a'],['NG','La Macchia Est','A1',610.9,150.0,.969,'a'],['NG','Prenestina Est','A1',566.1,195.4,.959,'a'],['NG','Mascherone Est','A1',535.6,225.8,.899,'a'],['NG','Flaminia Est','A1',509.1,252.5,.839,'a'],['NG','Tevere Est','A1',464.7,296.7,.899,'a'],['NG','Fabro Est','A1',427.8,334.1,.969,'a'],['NG','Montepulciano Est','A1',395,366.9,.969,'a'],['NG','Lucignano Est','A1',380.7,381.4,.84,'a'],['NG','Badia Al Pino Est','A1',362.5,399.5,.999,'a'],['NG','Arno Est','A1',330.8,431.2,.886,'a'],['NG','Bisenzio Est','A1',280.4,481.8,.999,'a'],['NG','Monte Quiesa Nord (PB)','A11',73.3,559.3,.899,'x'],['NG','Magra Est (PB)','A12',96.5,613.0,.949,'x'],['NG','Brugnato Est (PB)','A12',76.8,632.7,.999,'x']];
 const ROUTE_PROGRESS_MIGRATION=[
@@ -117,55 +129,89 @@ function migrateTripPosition(trip,stations){
  }
  return false;
 }
-function load(){
- try{
-  const j=JSON.parse(localStorage.getItem(KEY));
-  if(j&&Array.isArray(j.st)){
-   let routePositionMigrated=false;
-   j.st.forEach(x=>{
-    const seed=SEED[x.id-1];
-    if(seed&&x.ts===OLD_TS[seed[6]]&&['autostrade','file xlsx'].includes(x.src)){
-     x.gpl=null;x.ts=0;x.src='elenco base · prezzo da inserire';
-    }
-    if(!Array.isArray(x.ev))x.ev=[];
-    cleanImportedAreaData(x);
-    if(!x.priceOwner&&/manuale|inserito da te|rifornimento registrato|prezzo pagato da te/i.test(String(x.src||'')))x.priceOwner='user';
-    applyWorkbookMetadata(x);
-    if(correctKnownRoutePosition(x))routePositionMigrated=true;
-    if(!Array.isArray(x.priceHistory))x.priceHistory=Number(x.gpl)>0?[{price:Number(x.gpl),ts:Number(x.ts)||Date.now(),source:String(x.src||'fonte precedente'),owner:x.priceOwner==='user'?'user':'imported'}]:[];
-   });
-   const oldSet=j.set||{};
-   const wasGeneric=oldSet.cap===32&&oldSet.cons===9&&oldSet.consB===7&&oldSet.c===1.15;
-   const settings={...DEF,...oldSet};
-   if(wasGeneric)Object.assign(settings,DEF);
-   // v2.1.1: aggiornamento del dato predefinito del serbatoio STAKO T65006212.
-   // Migra il vecchio default 39,7 L (non un valore personalizzato) a 49 L caricabili.
-   if(oldSet.cap===39.7 || oldSet.cap===49.6)settings.cap=49;
-   // v2.19.1: la soglia reale osservata sul cruscotto GPL è circa 80 km;
-   // migra il precedente valore predefinito di 40 km alla nuova riserva protetta.
-   if(oldSet.res===40)settings.res=80;
-   Object.assign(settings,normalizeSettings(settings));
-   const trip={dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,bLevelPct:Number(settings.levelB)||50,bTankL:Number(settings.tankB)||50,bConsB:Number(settings.consB)||5.7,...j.trip};
-   if(typeof j.trip?.bAuto!=='boolean'){const savedB=String(j.trip?.b??'').trim();trip.bAuto=!(savedB!==''&&Number.isFinite(Number(savedB)));}
-   if(wasGeneric&&j.trip?.m===.1)trip.m=.2;
-   if(migrateTripPosition(trip,j.st))routePositionMigrated=true;
-   const savedLog=Array.isArray(j.log)?j.log:[];
-   const legacyHasTravelEvidence=Number(trip.pos)>0||savedLog.some(x=>x?.inTrip!==false);
-   if(!['planned','active'].includes(trip.status)){
-    trip.status=legacyHasTravelEvidence?'active':'planned';
-    if(trip.status==='active')trip.startedAt=Number(trip.startedAt)||Number(savedLog.find(x=>x?.inTrip!==false)?.t)||Number(trip.initialEstimate?.at)||Date.now();
-    else{trip.planPreview=trip.planPreview||trip.initialEstimate||null;trip.planDepartureAt=Number(trip.planDepartureAt)||Number(trip.departureAt)||Number(trip.initialEstimate?.plannedDepartureAt)||null;trip.initialEstimate=null;trip.departureAt=null;trip.startedAt=null;}
-   }
-   if(trip.status==='active')trip.startedAt=Number(trip.startedAt)||Number(trip.initialEstimate?.at)||Date.now();
-   if(trip.status==='planned'){trip.startedAt=null;trip.initialEstimate=null;}
-   const learn={...EMPTY_LEARN(),...(j.learn||{}),samples:{...EMPTY_LEARN().samples,...(j.learn?.samples||{})},fullAnchors:{...EMPTY_LEARN().fullAnchors,...(j.learn?.fullAnchors||{})},fuelSinceFull:{...EMPTY_LEARN().fuelSinceFull,...(j.learn?.fuelSinceFull||{})},dashboardSamples:Array.isArray(j.learn?.dashboardSamples)?j.learn.dashboardSamples:[],manualOverride:{...EMPTY_LEARN().manualOverride,...(j.learn?.manualOverride||{})},comparisons:Array.isArray(j.learn?.comparisons)?j.learn.comparisons:[],distanceChecks:Array.isArray(j.learn?.distanceChecks)?j.learn.distanceChecks:[]};
-   const state={...j,vehicle:VEHICLE_ID,st:j.st,ign:Array.isArray(j.ign)?j.ign.map(cleanImportedAreaData):[],log:savedLog,rd:Array.isArray(j.rd)?j.rd:[],trips:Array.isArray(j.trips)?j.trips:[],learn,set:settings,trip,travelDataResetAt:Number(j.travelDataResetAt)||0,learningResetAt:Number(j.learningResetAt)||0,deletedTripIds:Array.isArray(j.deletedTripIds)?j.deletedTripIds:[],clearAllTripHistoryAt:Number(j.clearAllTripHistoryAt)||0};
-   state.trips.forEach((x,i)=>{if(!x.id)x.id=tripArchiveId(x,i)});
-   if(routePositionMigrated){localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(CLOUD_LOCAL_TS_KEY,String(Date.now()));}
-   return state;
+function createDefaultState(){
+ return{schemaVersion:STATE_SCHEMA_VERSION,vehicle:VEHICLE_ID,st:SEED.map((r,i)=>applyWorkbookMetadata({id:i+1,dir:r[0],name:r[1],ramo:r[2],km:r[3],d:r[4],gpl:null,ts:0,src:'elenco base · prezzo da inserire',ev:[],priceHistory:[]})),ign:[],log:[],rd:[],trips:[],learn:EMPTY_LEARN(),set:{...DEF},trip:{dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,bLevelPct:50,bTankL:50,bConsB:5.7,status:'planned',startedAt:null,planPreview:null,planDepartureAt:null,expectedDriveMinutes:null},travelDataResetAt:0,learningResetAt:0,deletedTripIds:[],clearAllTripHistoryAt:0};
+}
+function readLocalStateRecord(){
+ let raw='';
+ try{raw=localStorage.getItem(activeStateStorageKey)||''}
+ catch(error){localStateRecoveryBlocked=true;localStateWarning='Non riesco ad accedere alla memoria locale del dispositivo. Non sincronizzo né sovrascrivo dati.';return{state:null,raw:'',blocked:true}}
+ if(!raw)return{state:null,raw:''};
+ const parse=txt=>{const value=JSON.parse(txt);if(!value||typeof value!=='object'||!Array.isArray(value.st))throw new Error('Struttura dello stato locale non valida');return value};
+ try{return{state:parse(raw),raw,recovered:false}}
+ catch(primaryError){
+  const backups=[`${activeStateStorageKey}.backup-before-cloud`,`${activeStateStorageKey}.backup.schema.v1`,`${activeStateStorageKey}.backup.schema.v2`];
+  for(const backupKey of backups){
+   try{
+    const backupRaw=localStorage.getItem(backupKey);if(!backupRaw)continue;
+    const state=parse(backupRaw);
+    try{localStorage.setItem(`${activeStateStorageKey}.corrupt-${Date.now()}`,raw)}catch(e){}
+    localStateWarning='I dati locali principali non erano leggibili: ho recuperato una copia di sicurezza. Verifica lo Storico e crea un backup completo.';
+    return{state,raw:backupRaw,recovered:true};
+   }catch(e){}
   }
- }catch(e){}
- return{vehicle:VEHICLE_ID,st:SEED.map((r,i)=>applyWorkbookMetadata({id:i+1,dir:r[0],name:r[1],ramo:r[2],km:r[3],d:r[4],gpl:null,ts:0,src:'elenco base · prezzo da inserire',ev:[],priceHistory:[]})),ign:[],log:[],rd:[],trips:[],learn:EMPTY_LEARN(),set:{...DEF},trip:{dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,bLevelPct:50,bTankL:50,bConsB:5.7,status:'planned',startedAt:null,planPreview:null,planDepartureAt:null,expectedDriveMinutes:null},travelDataResetAt:0,learningResetAt:0,deletedTripIds:[],clearAllTripHistoryAt:0};
+  localStateRecoveryBlocked=true;localStateCorruptRaw=raw;
+  localStateWarning='ATTENZIONE: i dati locali non sono leggibili e non ho trovato una copia valida. Il contenuto originale è stato lasciato intatto; salvataggi e sincronizzazione cloud sono bloccati per evitare di sovrascriverlo.';
+  return{state:null,raw,blocked:true};
+ }
+}
+function load(){
+ const record=readLocalStateRecord();
+ if(!record.state)return createDefaultState();
+ const j=record.state;
+ let routePositionMigrated=false;
+ const schemaFrom=Math.max(1,Number(j.schemaVersion)||Number(safeLocalGet(activeSchemaStorageKey))||1);
+ if(schemaFrom>STATE_SCHEMA_VERSION){localStateRecoveryBlocked=true;localStateCorruptRaw=record.raw;localStateWarning=`I dati locali appartengono allo schema ${schemaFrom}, più recente dello schema supportato (${STATE_SCHEMA_VERSION}). Non li modifico né sincronizzo per evitare una perdita di dati.`;return createDefaultState();}
+ if(schemaFrom<STATE_SCHEMA_VERSION&&!record.recovered){
+  try{const backupKey=`${activeStateStorageKey}.backup.schema.v${schemaFrom}`;if(!localStorage.getItem(backupKey))localStorage.setItem(backupKey,record.raw)}
+  catch(e){localStateWarning='Non sono riuscito a creare una copia preventiva della vecchia versione locale. I dati sono stati caricati in memoria, ma controlla lo spazio disponibile e crea un backup.';}
+ }
+ // Migrazioni dati mantenute compatibili con gli archivi delle versioni precedenti.
+ j.st.forEach(x=>{
+  const seed=SEED[x.id-1];
+  if(seed&&x.ts===OLD_TS[seed[6]]&&['autostrade','file xlsx'].includes(x.src)){
+   x.gpl=null;x.ts=0;x.src='elenco base · prezzo da inserire';
+  }
+  if(!Array.isArray(x.ev))x.ev=[];
+  cleanImportedAreaData(x);
+  if(!x.priceOwner&&/manuale|inserito da te|rifornimento registrato|prezzo pagato da te/i.test(String(x.src||'')))x.priceOwner='user';
+  applyWorkbookMetadata(x);
+  if(correctKnownRoutePosition(x))routePositionMigrated=true;
+  if(!Array.isArray(x.priceHistory))x.priceHistory=Number(x.gpl)>0?[{price:Number(x.gpl),ts:Number(x.ts)||Date.now(),source:String(x.src||'fonte precedente'),owner:x.priceOwner==='user'?'user':'imported'}]:[];
+ });
+ const oldSet=j.set||{};
+ const wasGeneric=oldSet.cap===32&&oldSet.cons===9&&oldSet.consB===7&&oldSet.c===1.15;
+ const settings={...DEF,...oldSet};
+ if(wasGeneric)Object.assign(settings,DEF);
+ // v2.1.1: aggiornamento del dato predefinito del serbatoio STAKO T65006212.
+ if(oldSet.cap===39.7 || oldSet.cap===49.6)settings.cap=49;
+ // v2.19.1: la soglia reale osservata sul cruscotto GPL è circa 80 km.
+ if(oldSet.res===40)settings.res=80;
+ Object.assign(settings,normalizeSettings(settings));
+ const trip={dir:'GN',pos:0,g:'',b:'',m:.2,bAuto:true,bEstimateConfirmed:false,bLevelPct:Number(settings.levelB)||50,bTankL:Number(settings.tankB)||50,bConsB:Number(settings.consB)||5.7,...j.trip};
+ if(typeof j.trip?.bAuto!=='boolean'){const savedB=String(j.trip?.b??'').trim();trip.bAuto=!(savedB!==''&&Number.isFinite(Number(savedB)));}
+ if(wasGeneric&&j.trip?.m===.1)trip.m=.2;
+ if(migrateTripPosition(trip,j.st))routePositionMigrated=true;
+ const savedLog=Array.isArray(j.log)?j.log:[];
+ const legacyHasTravelEvidence=Number(trip.pos)>0||savedLog.some(x=>x?.inTrip!==false);
+ if(!['planned','active'].includes(trip.status)){
+  trip.status=legacyHasTravelEvidence?'active':'planned';
+  if(trip.status==='active')trip.startedAt=Number(trip.startedAt)||Number(savedLog.find(x=>x?.inTrip!==false)?.t)||Number(trip.initialEstimate?.at)||Date.now();
+  else{trip.planPreview=trip.planPreview||trip.initialEstimate||null;trip.planDepartureAt=Number(trip.planDepartureAt)||Number(trip.departureAt)||Number(trip.initialEstimate?.plannedDepartureAt)||null;trip.initialEstimate=null;trip.departureAt=null;trip.startedAt=null;}
+ }
+ if(trip.status==='active')trip.startedAt=Number(trip.startedAt)||Number(trip.initialEstimate?.at)||Date.now();
+ if(trip.status==='planned'){trip.startedAt=null;trip.initialEstimate=null;}
+ const learn={...EMPTY_LEARN(),...(j.learn||{}),samples:{...EMPTY_LEARN().samples,...(j.learn?.samples||{})},fullAnchors:{...EMPTY_LEARN().fullAnchors,...(j.learn?.fullAnchors||{})},fuelSinceFull:{...EMPTY_LEARN().fuelSinceFull,...(j.learn?.fuelSinceFull||{})},dashboardSamples:Array.isArray(j.learn?.dashboardSamples)?j.learn.dashboardSamples:[],manualOverride:{...EMPTY_LEARN().manualOverride,...(j.learn?.manualOverride||{})},comparisons:Array.isArray(j.learn?.comparisons)?j.learn.comparisons:[],distanceChecks:Array.isArray(j.learn?.distanceChecks)?j.learn.distanceChecks:[]};
+ const state={...j,schemaVersion:STATE_SCHEMA_VERSION,vehicle:VEHICLE_ID,st:j.st,ign:Array.isArray(j.ign)?j.ign.map(cleanImportedAreaData):[],log:savedLog,rd:Array.isArray(j.rd)?j.rd:[],trips:Array.isArray(j.trips)?j.trips:[],learn,set:settings,trip,travelDataResetAt:Number(j.travelDataResetAt)||0,learningResetAt:Number(j.learningResetAt)||0,deletedTripIds:Array.isArray(j.deletedTripIds)?j.deletedTripIds:[],clearAllTripHistoryAt:Number(j.clearAllTripHistoryAt)||0};
+ state.trips.forEach((x,i)=>{if(!x.id)x.id=tripArchiveId(x,i)});
+ if(schemaFrom<STATE_SCHEMA_VERSION||routePositionMigrated||record.recovered||safeLocalGet(activeSchemaStorageKey)!==String(STATE_SCHEMA_VERSION)){
+  try{
+   localStorage.setItem(activeStateStorageKey,JSON.stringify(state));
+   localStorage.setItem(activeSchemaStorageKey,String(STATE_SCHEMA_VERSION));
+   if(routePositionMigrated){const stamp=Date.now();localStorage.setItem(activeCloudLocalTsKey,String(stamp));cloud.localUpdatedAt=stamp;}
+  }catch(error){localStateWarning=(localStateWarning?localStateWarning+' ':'')+'La migrazione è stata applicata in memoria, ma non è stato possibile salvarla sul dispositivo: verifica lo spazio disponibile.';}
+ }
+ return state;
 }
 function tripArchiveId(trip,index=0){
  const date=String(trip?.date||'viaggio'),dir=String(trip?.dir||'GN'),route=Number(trip?.routeKm||0).toFixed(1),actual=Number(trip?.actualKm||trip?.odoKm||0).toFixed(1),spend=Number(trip?.actualSpend??trip?.sp??0).toFixed(2),elapsed=Number(trip?.elapsedMinutes||0),odo=Number(trip?.odoKm||0),archived=Number(trip?.archivedAt||0);
@@ -192,11 +238,13 @@ function clearActiveTripState(state=S){
 }
 function markActiveTripReset(state=S){
  state.travelDataResetAt=Date.now();state.learningResetAt=Math.max(Number(state.learningResetAt)||0,state.travelDataResetAt);
- try{localStorage.removeItem(KEY+'.backup-before-cloud')}catch(e){}
+ const backupBase=typeof activeStateStorageKey==='string'&&activeStateStorageKey?activeStateStorageKey:KEY;
+ try{localStorage.removeItem(backupBase+'.backup-before-cloud')}catch(e){}
 }
 function markLearningReset(state=S){
  state.learningResetAt=Date.now();
- try{localStorage.removeItem(KEY+'.backup-before-cloud')}catch(e){}
+ const backupBase=typeof activeStateStorageKey==='string'&&activeStateStorageKey?activeStateStorageKey:KEY;
+ try{localStorage.removeItem(backupBase+'.backup-before-cloud')}catch(e){}
 }
 function deleteArchivedTrip(index){
  if(isJourneyInProgress()){alert('Prima chiudi o annulla il viaggio in corso. Per evitare di mescolare i dati, lo storico si elimina quando non c’è un viaggio attivo.');return false}
@@ -218,14 +266,21 @@ function cancelActiveTrip(){
  save();invalidatePlan();render();tab('piano');return true;
 }
 function persistLocal(markModified=true,queueCloud=true){
- try{
-  localStorage.setItem(KEY,JSON.stringify(S));
-  if(markModified&&!cloud.applying){
-   cloud.localUpdatedAt=Date.now();
-   localStorage.setItem(CLOUD_LOCAL_TS_KEY,String(cloud.localUpdatedAt));
-  }
- }catch(e){alert('Memoria del dispositivo piena: non riesco a salvare i dati.');return false}
- if(queueCloud&&!cloud.applying&&cloud.user&&cloud.ready)scheduleCloudSync();
+ if(localStateRecoveryBlocked){
+  if(!localStateRecoveryAlerted){localStateRecoveryAlerted=true;alert('Salvataggio bloccato per proteggere i dati locali non leggibili. Il contenuto originale non è stato sovrascritto. Esporta la copia di recupero dalla scheda Auto o ricarica dopo aver recuperato un backup valido.');}
+  updateCloudUI();return false;
+ }
+ S.schemaVersion=STATE_SCHEMA_VERSION;
+ try{localStorage.setItem(activeStateStorageKey,JSON.stringify(S));}
+ catch(e){alert('Memoria del dispositivo piena: non riesco a salvare i dati. Esporta un backup e libera spazio.');return false}
+ try{localStorage.setItem(activeSchemaStorageKey,String(STATE_SCHEMA_VERSION));}
+ catch(e){localStateWarning='Dati salvati, ma non è stato possibile aggiornare il promemoria della versione dello schema locale.';}
+ if(markModified&&!cloud.applying){
+  cloud.localUpdatedAt=Date.now();
+  try{localStorage.setItem(activeCloudLocalTsKey,String(cloud.localUpdatedAt));}
+  catch(e){localStateWarning='Dati salvati sul dispositivo, ma non è stato possibile aggiornare il timestamp di sincronizzazione.';}
+ }
+ if(queueCloud&&!cloud.applying&&cloud.user&&cloud.ready&&cloud.accountReady)scheduleCloudSync();
  return true;
 }
 const save=()=>persistLocal(true,true);
@@ -244,11 +299,18 @@ const eu=n=>(Number(n)||0).toFixed(2).replace('.',',')+' €',p3=n=>(Number(n)||
 const depT=()=>+new Date($('#idt').value||Date.now()),eta=(s,dep,priorStops=0)=>new Date(dep+(s.d/Math.max(1,S.set.v))*36e5+priorStops*STOP_MIN*6e4);
 const costOf=x=>Number.isFinite(+x.total)?+x.total:(+x.L||0)*(+x.p||0);
 function priceOriginLabel(x){
- let source=x?.priceConfirmed?x.priceConfirmedSource:x?.priceManualSource;
- if(!source||['manuale','modifica rapida','inserito da te'].includes(String(source).toLowerCase()))source=x?.previousPriceSource||x?.src||x?.importSource||'';
- if(isPrezziBenzinaArea(x)||/prezzi\s*benzina/i.test(String(source)))return 'PB';
+ // La provenienza dell'area (sourceTag/PB) non equivale alla provenienza del prezzo attivo.
+ // Per un prezzo personale usiamo solo la fonte esplicitamente confermata; un inserimento manuale
+ // generico non eredita la fonte del vecchio prezzo sostituito.
+ let source='';
+ if(x?.priceOwner==='user'){
+  source=x?.priceConfirmed?x.priceConfirmedSource:x?.priceManualSource;
+  if(!source||['manuale','modifica manuale','modifica rapida','inserito da te'].includes(String(source).trim().toLowerCase()))return '';
+ }else source=x?.src||x?.importSource||'';
+ if(/prezzi\s*benzina/i.test(String(source)))return 'PB';
  if(/mimit/i.test(String(source)))return 'MIMIT';
  if(/autostrade/i.test(String(source)))return 'AUTOSTRADE';
+ if(x?.priceOwner!=='user'&&!source&&isPrezziBenzinaArea(x))return 'PB';
  return '';
 }
 function priceSourceLabel(x){
@@ -1605,6 +1667,7 @@ function cloudMergeState(local,remote,localWins){
   for(const fuel of ['GPL','Benzina'])if(mergedLearning.fullAnchors?.[fuel]&&Number(mergedLearning.fullAnchors[fuel].t||0)<=learningResetAt)mergedLearning.fullAnchors[fuel]=null;
  }
  const mergedState={
+  schemaVersion:STATE_SCHEMA_VERSION,
   vehicle:winner.vehicle||l.vehicle||r.vehicle||VEHICLE_ID,
   set:normalizeSettings({...cloudClone(winner.set||{}),res:Number(winner.set?.res)===40?80:(winner.set?.res??DEF.res)}),
   trip:mergedTrip,
@@ -1625,7 +1688,7 @@ function cloudMergeState(local,remote,localWins){
 function cloudSplitState(state){
  const safe=cloudClone(state)||{};
  const docs={
-  base:{vehicle:safe.vehicle||VEHICLE_ID,set:safe.set||DEF,trip:safe.trip||{},travelDataResetAt:Number(safe.travelDataResetAt)||0,learningResetAt:Number(safe.learningResetAt)||0,deletedTripIds:cloudArray(safe.deletedTripIds),clearAllTripHistoryAt:Number(safe.clearAllTripHistoryAt)||0},
+  base:{schemaVersion:STATE_SCHEMA_VERSION,vehicle:safe.vehicle||VEHICLE_ID,set:safe.set||DEF,trip:safe.trip||{},travelDataResetAt:Number(safe.travelDataResetAt)||0,learningResetAt:Number(safe.learningResetAt)||0,deletedTripIds:cloudArray(safe.deletedTripIds),clearAllTripHistoryAt:Number(safe.clearAllTripHistoryAt)||0},
   // Closure events in st/ign were tuples (arrays inside arrays). Convert them
   // to Firestore maps before writing; Firestore does not support nested arrays.
   areas:{st:cloudArray(safe.st).map(cloudPackStation),ign:cloudArray(safe.ign).map(cloudPackStation)},
@@ -1644,12 +1707,79 @@ function cloudSplitState(state){
 function cloudJoinDocs(docs){
  docs=cloudFirestoreUnpack(docs||{});
  const b=docs.base||{},a=docs.areas||{},r=docs.records||{},l=docs.learning||{};
- return{vehicle:b.vehicle||VEHICLE_ID,set:b.set||{...DEF},trip:b.trip||{dir:'GN',pos:0,g:'',b:'',m:.2},st:cloudArray(a.st).map(x=>{const station=cleanImportedAreaData(cloudUnpackStation(x));correctKnownRoutePosition(station);return station}),ign:cloudArray(a.ign).map(x=>cleanImportedAreaData(cloudUnpackStation(x))),log:r.log||[],rd:r.rd||[],trips:cloudArray(r.trips).map((x,i)=>({...x,id:x.id||tripArchiveId(x,i)})),learn:l.learn||EMPTY_LEARN(),travelDataResetAt:Number(b.travelDataResetAt)||0,learningResetAt:Number(b.learningResetAt)||0,deletedTripIds:cloudArray(b.deletedTripIds),clearAllTripHistoryAt:Number(b.clearAllTripHistoryAt)||0};
+ return{schemaVersion:STATE_SCHEMA_VERSION,vehicle:b.vehicle||VEHICLE_ID,set:b.set||{...DEF},trip:b.trip||{dir:'GN',pos:0,g:'',b:'',m:.2},st:cloudArray(a.st).map(x=>{const station=cleanImportedAreaData(cloudUnpackStation(x));correctKnownRoutePosition(station);return station}),ign:cloudArray(a.ign).map(x=>cleanImportedAreaData(cloudUnpackStation(x))),log:r.log||[],rd:r.rd||[],trips:cloudArray(r.trips).map((x,i)=>({...x,id:x.id||tripArchiveId(x,i)})),learn:l.learn||EMPTY_LEARN(),travelDataResetAt:Number(b.travelDataResetAt)||0,learningResetAt:Number(b.learningResetAt)||0,deletedTripIds:cloudArray(b.deletedTripIds),clearAllTripHistoryAt:Number(b.clearAllTripHistoryAt)||0};
+}
+function stableCloudValue(value){
+ if(Array.isArray(value))return value.map(stableCloudValue);
+ if(value&&typeof value==='object'){
+  const out={};for(const key of Object.keys(value).filter(k=>k!=='updatedAt').sort())out[key]=stableCloudValue(value[key]);return out;
+ }
+ return value;
+}
+function cloudDocumentsEqual(a,b){
+ try{return JSON.stringify(stableCloudValue(a))===JSON.stringify(stableCloudValue(b))}catch(e){return false}
+}
+function activateLocalAccount(uid){
+ const nextUid=String(uid||'');if(!nextUid)return true;
+ if(localStateRecoveryBlocked){cloud.accountReady=false;cloud.error='Dati locali illeggibili: recupero necessario prima di collegare un account.';return false;}
+ if(nextUid===activeLocalUid){
+  // Non dichiarare pronto un account se il marker persistente non conferma il proprietario.
+  try{if(safeLocalGet(LOCAL_OWNER_UID_KEY)!==nextUid)localStorage.setItem(LOCAL_OWNER_UID_KEY,nextUid)}
+  catch(error){cloud.accountReady=false;cloud.error='Non riesco a confermare il proprietario dei dati locali: sincronizzazione bloccata.';return false}
+  cloud.accountReady=true;cloud.localUpdatedAt=Number(safeLocalGet(activeCloudLocalTsKey)||0);return true;
+ }
+ const previousContext={uid:activeLocalUid,stateKey:activeStateStorageKey,cloudTsKey:activeCloudLocalTsKey,schemaKey:activeSchemaStorageKey,state:S};
+ try{
+  // First login after the migration: associate the existing local archive with the
+  // first explicit Google account. Later account changes always load a separate store.
+  const previousUid=activeLocalUid;
+  if(previousUid&&!persistLocal(true,false))throw new Error('Non è stato possibile salvare i dati dell’account precedente.');
+  const targetStateKey=accountStateKey(nextUid),targetExists=!!localStorage.getItem(targetStateKey);
+  if(!previousUid&&!targetExists){
+   const legacyRaw=JSON.stringify({...S,schemaVersion:STATE_SCHEMA_VERSION});
+   localStorage.setItem(targetStateKey,legacyRaw);
+   const legacyTs=Number(safeLocalGet(activeCloudLocalTsKey)||cloud.localUpdatedAt||0);
+   if(legacyTs)localStorage.setItem(accountCloudTsKey(nextUid),String(legacyTs));
+   localStorage.setItem(accountSchemaKey(nextUid),String(STATE_SCHEMA_VERSION));
+  }else if(!previousUid&&targetExists){
+   // Preserve the unassigned legacy archive rather than merging it into an existing account.
+   const legacyRaw=JSON.stringify({...S,schemaVersion:STATE_SCHEMA_VERSION});
+   localStorage.setItem(`${KEY}.unassigned-backup.${encodeURIComponent(nextUid)}`,legacyRaw);
+   localStateWarning='Questo account aveva già dati locali separati: i dati precedenti non associati sono stati conservati in una copia distinta e non sono stati fusi.';
+  }
+  activeLocalUid=nextUid;
+  activeStateStorageKey=targetStateKey;
+  activeCloudLocalTsKey=accountCloudTsKey(nextUid);
+  activeSchemaStorageKey=accountSchemaKey(nextUid);
+  localStorage.setItem(LOCAL_OWNER_UID_KEY,nextUid);
+  if(previousUid||targetExists)S=load();
+  if(localStateRecoveryBlocked)throw new Error('I dati locali dell’account selezionato richiedono un recupero prima di continuare.');
+  S.schemaVersion=STATE_SCHEMA_VERSION;
+  if(!persistLocal(false,false))throw new Error('Non è stato possibile inizializzare lo spazio locale del nuovo account.');
+  cloud.localUpdatedAt=Number(safeLocalGet(activeCloudLocalTsKey)||0);
+  cloud.lastSync=0;cloud.dirty=false;cloud.accountReady=true;
+  return true;
+ }catch(error){
+  // Roll back the in-memory account selection. Already written copies remain as
+  // recovery material; a retry cannot accidentally treat a partial switch as ready.
+  S=previousContext.state;
+  activeLocalUid=previousContext.uid;
+  activeStateStorageKey=previousContext.stateKey;
+  activeCloudLocalTsKey=previousContext.cloudTsKey;
+  activeSchemaStorageKey=previousContext.schemaKey;
+  cloud.accountReady=false;cloud.error=`Protezione cambio account: ${error?.message||'impossibile separare i dati locali'}`;
+  return false;
+ }
+}
+function exportLocalRecoveryData(){
+ if(!localStateCorruptRaw){alert('Non è presente un contenuto locale corrotto da esportare.');return}
+ const blob=new Blob([localStateCorruptRaw],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=`gpl-autostrada-dati-locali-da-recuperare-${Date.now()}.json`;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 function cloudBackupLocal(){
  try{
-  if(localStorage.getItem(KEY+'.backup-before-cloud'))return true;
-  const raw=localStorage.getItem(KEY);if(raw)localStorage.setItem(KEY+'.backup-before-cloud',raw);
+  if(localStorage.getItem(activeStateStorageKey+'.backup-before-cloud'))return true;
+  const raw=localStorage.getItem(activeStateStorageKey);if(raw)localStorage.setItem(activeStateStorageKey+'.backup-before-cloud',raw);
   return true;
  }catch(e){return false}
 }
@@ -1661,11 +1791,25 @@ function cloudErrorText(err){
  if(code.includes('network'))return 'Connessione assente o instabile. I dati restano sul dispositivo e verranno sincronizzati quando tornerai online.';
  return err?.message||'Errore Firebase non specificato.';
 }
+function updateRecoveryModeUI(){
+ const blocked=localStateRecoveryBlocked===true,hasRaw=typeof localStateCorruptRaw==='string'&&localStateCorruptRaw.length>0;
+ document.body?.classList.toggle('local-state-readonly',blocked);
+ const banner=$('#localRecoveryBanner'),bannerText=$('#localRecoveryBannerText'),bannerHint=$('#localRecoveryBannerHint'),exportButton=$('#localRecoveryExport');
+ if(banner){
+  banner.hidden=!blocked;
+  if(bannerText)bannerText.textContent=localStateWarning||'I dati locali non sono leggibili: le modifiche sono temporaneamente bloccate per proteggerli.';
+  if(bannerHint)bannerHint.textContent=hasRaw?'Non cancellare i dati del browser. Apri Auto → Backup e controllo integrità e scarica la copia originale prima di procedere.':'La memoria del browser non è accessibile: non cancellare i dati del browser e non disinstallare la PWA. È necessario ripristinare l’accesso alla memoria prima di procedere.';
+ }
+ if(exportButton)exportButton.hidden=!blocked||!hasRaw;
+}
 function updateCloudUI(message){
+ updateRecoveryModeUI();
  const el=$('#cloudStatus');if(!el)return;
- let text=message||'';
+ let text=localStateRecoveryBlocked?(localStateWarning||'Dati locali non leggibili: sincronizzazione bloccata per protezione.'):(message||'');
  if(!text){
-  if(!cloud.ready)text='Connessione a Firebase non ancora disponibile.';
+  if(localStateRecoveryBlocked)text=localStateWarning||'Dati locali non leggibili: sincronizzazione bloccata per protezione.';
+  else if(localStateWarning)text=localStateWarning;
+  else if(!cloud.ready)text='Connessione a Firebase non ancora disponibile.';
   else if(!navigator.onLine)text='Sei offline: i dati restano salvati su questo dispositivo.';
   else if(cloud.syncing)text='Sincronizzazione in corso…';
   else if(cloud.error)text='Sincronizzazione non riuscita: '+cloud.error;
@@ -1677,10 +1821,12 @@ function updateCloudUI(message){
  if(login)login.hidden=!!cloud.user;
  if(sync)sync.hidden=!cloud.user;
  if(logout)logout.hidden=!cloud.user;
- if(sync)sync.disabled=!cloud.ready||cloud.syncing||!navigator.onLine;
+ if(sync)sync.disabled=!cloud.ready||!cloud.accountReady||localStateRecoveryBlocked||cloud.syncing||!navigator.onLine;
+ if(login)login.disabled=localStateRecoveryBlocked;
+ const recoveryExport=$('#localRecoveryExport');if(recoveryExport)recoveryExport.hidden=!localStateRecoveryBlocked||!localStateCorruptRaw;
 }
 function scheduleCloudSync(delay=1200){
- if(!cloud.user||!cloud.ready||cloud.applying)return;
+ if(!cloud.user||!cloud.ready||!cloud.accountReady||localStateRecoveryBlocked||cloud.applying)return;
  cloud.dirty=true;
  if(shouldDeferCloudSync()){
   if(cloud.timer){clearTimeout(cloud.timer);cloud.timer=null}
@@ -1691,13 +1837,13 @@ function scheduleCloudSync(delay=1200){
  cloud.timer=setTimeout(()=>syncCloudNow(),delay);
 }
 async function syncCloudNow(){
- if(!cloud.ready||!cloud.user)return;
+ if(!cloud.ready||!cloud.user||!cloud.accountReady||localStateRecoveryBlocked)return;
  if(shouldDeferCloudSync()){cloud.dirty=true;updateCloudUI('Viaggio in corso: sincronizzazione cloud rinviata per non interferire con il piano. Sarà completata alla chiusura del viaggio.');return}
  if(!navigator.onLine){cloud.dirty=true;updateCloudUI('Sei offline: le modifiche sono conservate sul dispositivo e saranno sincronizzate al ritorno della connessione.');return}
  if(cloud.syncing){cloud.dirty=true;return}
  cloud.syncing=true;cloud.dirty=false;updateCloudUI('Sincronizzazione in corso…');
  let deferUntilTripEnds=false;
- const startState=cloudClone(S),startLocalTs=Number(localStorage.getItem(CLOUD_LOCAL_TS_KEY)||0);
+ const startState=cloudClone(S),startLocalTs=Number(localStorage.getItem(activeCloudLocalTsKey)||0),syncUid=cloud.user.uid,syncEpoch=cloud.authEpoch;
  const uid=cloud.user.uid,baseRef=cloud.db.collection('users').doc(uid).collection('appData').doc('base'),areasRef=cloud.db.collection('users').doc(uid).collection('appData').doc('areas'),recordsRef=cloud.db.collection('users').doc(uid).collection('appData').doc('records'),learningRef=cloud.db.collection('users').doc(uid).collection('appData').doc('learning');
  try{
   cloudBackupLocal();
@@ -1715,9 +1861,17 @@ async function syncCloudNow(){
    const localWins=!remoteExists||startLocalTs>remoteUpdatedAt||(localHasTrip&&!remoteHasTrip)||(localCustom&&!remoteCustom);
    mergedState=cloudMergeState(startState,remoteState,localWins);
    const docs=cloudSplitState(mergedState);stamp=Date.now();
-   for(const [name,ref] of Object.entries({base:baseRef,areas:areasRef,records:recordsRef,learning:learningRef}))
-    tx.set(ref,{...docs[name],schemaVersion:1,updatedAt:stamp});
+   const refs={base:baseRef,areas:areasRef,records:recordsRef,learning:learningRef};
+   let wrote=false;
+   for(const [name,ref] of Object.entries(refs)){
+    const next={...docs[name],schemaVersion:STATE_SCHEMA_VERSION};
+    if(!remoteDocs[name]||!cloudDocumentsEqual(remoteDocs[name],next)){
+     tx.set(ref,{...next,updatedAt:stamp});wrote=true;
+    }
+   }
+   if(!wrote)stamp=remoteUpdatedAt||stamp;
   });
+  if(cloud.authEpoch!==syncEpoch||cloud.user?.uid!==syncUid){return;}
   // Se un viaggio è iniziato mentre la transazione era in corso, non applicare
   // al dispositivo la copia remota: la sessione locale resta autorevole fino
   // alla chiusura. Il salvataggio finale riprogrammerà la sincronizzazione.
@@ -1729,7 +1883,7 @@ async function syncCloudNow(){
   // If the user changed data while the transaction was running, merge that live
   // state as local-newer and schedule a second write rather than discarding it.
   if(cloud.dirty){mergedState=cloudMergeState(cloudClone(S),mergedState,true);}
-  cloud.applying=true;try{S=mergedState;persistLocal(false,false);const localStampAfterSync=cloud.dirty?Math.max(Date.now(),stamp+1):stamp;localStorage.setItem(CLOUD_LOCAL_TS_KEY,String(localStampAfterSync));cloud.localUpdatedAt=localStampAfterSync;}finally{cloud.applying=false;}
+  cloud.applying=true;try{S=mergedState;persistLocal(false,false);const localStampAfterSync=cloud.dirty?Math.max(Date.now(),stamp+1):stamp;localStorage.setItem(activeCloudLocalTsKey,String(localStampAfterSync));cloud.localUpdatedAt=localStampAfterSync;}finally{cloud.applying=false;}
   cloud.lastSync=stamp;cloud.error='';
   render();
   updateCloudUI(cloud.dirty?'Dati aggiornati; completo la sincronizzazione delle ultime modifiche…':null);
@@ -1737,7 +1891,8 @@ async function syncCloudNow(){
   cloud.error=cloudErrorText(err);updateCloudUI('Sincronizzazione non riuscita: '+cloud.error);
  }finally{
   cloud.syncing=false;
-  if(cloud.dirty&&cloud.user&&navigator.onLine&&!deferUntilTripEnds)scheduleCloudSync(500);
+  if(cloud.pendingUserSync&&cloud.user&&cloud.accountReady&&navigator.onLine){cloud.pendingUserSync=false;scheduleCloudSync(150)}
+  else if(cloud.dirty&&cloud.user&&cloud.accountReady&&navigator.onLine&&!deferUntilTripEnds)scheduleCloudSync(500);
   else updateCloudUI();
  }
 }
@@ -1748,7 +1903,7 @@ async function initCloud(){
  try{
   cloud.app=window.firebase.apps.length?window.firebase.app():window.firebase.initializeApp(cfg);
   cloud.auth=window.firebase.auth();cloud.db=window.firebase.firestore();cloud.ready=true;
-  cloud.localUpdatedAt=Number(localStorage.getItem(CLOUD_LOCAL_TS_KEY)||0);
+  cloud.localUpdatedAt=Number(safeLocalGet(activeCloudLocalTsKey)||0);
   await cloud.auth.setPersistence(window.firebase.auth.Auth.Persistence.LOCAL);
   $('#cloudLogin')?.addEventListener('click',async()=>{
    try{const provider=new window.firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await cloud.auth.signInWithPopup(provider)}
@@ -1757,7 +1912,14 @@ async function initCloud(){
   $('#cloudSync')?.addEventListener('click',()=>syncCloudNow());
   $('#cloudLogout')?.addEventListener('click',async()=>{if(!confirm('Uscire dall’account Google? I dati resteranno salvati su questo dispositivo.'))return;try{await cloud.auth.signOut()}catch(e){updateCloudUI('Uscita non riuscita: '+cloudErrorText(e))}});
   cloud.auth.onAuthStateChanged(async user=>{
-   cloud.user=user||null;updateCloudUI();
+   cloud.authEpoch++;
+   if(user){
+    const activated=activateLocalAccount(user.uid);
+    cloud.user=user;cloud.accountReady=activated;
+    if(!activated){updateCloudUI('Sincronizzazione sospesa per proteggere i dati locali: '+cloud.error);return}
+    if(cloud.syncing){cloud.pendingUserSync=true;updateCloudUI('Account cambiato: completo in sicurezza la sincronizzazione del nuovo account.');return}
+   }else{cloud.user=null;cloud.accountReady=true;cloud.pendingUserSync=false;}
+   updateCloudUI();
    if(user){await syncCloudNow();}
   });
   cloud.auth.getRedirectResult().catch(err=>updateCloudUI('Accesso Google non riuscito: '+cloudErrorText(err)));
@@ -1933,7 +2095,7 @@ function renderSummary(){
 }
 
 function exportFullBackup(){
- const payload={format:'GPL_AUTOSTRADA_BACKUP',schemaVersion:1,appVersion:APP_VERSION,exportedAt:new Date().toISOString(),data:cloudClone(S)};
+ const payload={format:'GPL_AUTOSTRADA_BACKUP',schemaVersion:STATE_SCHEMA_VERSION,appVersion:APP_VERSION,exportedAt:new Date().toISOString(),data:cloudClone(S)};
  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=url;a.download=`gpl-autostrada-backup-v${APP_VERSION}.json`;a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  const out=$('#backupStatus');if(out)out.innerHTML='<small class="good">Backup completo creato. Conserva il file in un luogo privato: contiene prezzi personali e dati dei tuoi rifornimenti.</small>';
@@ -2419,6 +2581,22 @@ function ensureArnoStations(state=S){
  return changed;
 }
 function init(){
+ updateRecoveryModeUI();
+ // In modalità recupero blocchiamo anche gli eventi da tastiera/click sui controlli:
+ // il CSS evita l'interazione visiva, questo guard protegge dagli eventi sintetici o da tastiera.
+ document.addEventListener('click',event=>{
+  if(!localStateRecoveryBlocked)return;
+  const button=event.target?.closest?.('main .tab button');
+  const control=event.target?.closest?.('main .tab input, main .tab select, main .tab textarea, main .tab label');
+  if((button&&button.id!=='localRecoveryExport')||control){event.preventDefault();event.stopImmediatePropagation();}
+ },true);
+ document.addEventListener('beforeinput',event=>{
+  if(localStateRecoveryBlocked&&event.target?.matches?.('main .tab input, main .tab select, main .tab textarea')){event.preventDefault();event.stopImmediatePropagation();}
+ },true);
+ document.addEventListener('keydown',event=>{
+  if(!localStateRecoveryBlocked||event.key==='Tab'||event.key==='Escape')return;
+  if(event.target?.matches?.('main .tab input, main .tab select, main .tab textarea, main .tab button:not(#localRecoveryExport)')){event.preventDefault();event.stopImmediatePropagation();}
+ },true);
  const infoDialog=$('#infoDialog');
  $('#infoBtn')?.addEventListener('click',()=>{renderInfo();if(infoDialog&&!infoDialog.open)infoDialog.showModal()});
  $('#infoClose')?.addEventListener('click',()=>infoDialog?.close());
@@ -2460,6 +2638,7 @@ function init(){
  PLAN_DRAFT_IDS.forEach(id=>{const el=$('#'+id);el.addEventListener('input',()=>markPlanDraft(id));el.addEventListener('change',()=>{markPlanDraft(id);invalidatePlan()})});
  $('#sets').addEventListener('input',e=>{if(e.target.matches('input[data-k]'))e.target.dataset.dirty='1'});
  $('#backupExport')?.addEventListener('click',exportFullBackup);
+ $('#localRecoveryExport')?.addEventListener('click',exportLocalRecoveryData);
  $('#cancelTrip')?.addEventListener('click',cancelActiveTrip);
  $('#prev')?.addEventListener('click',e=>{const survey=e.target.closest('[data-trip-survey]');if(survey){openTripSurvey(survey.dataset.tripSurvey);return}const del=e.target.closest('[data-delete-trip]');if(del){deleteArchivedTrip(Number(del.dataset.deleteTrip));return}if(e.target.closest('[data-delete-all-travel]'))deleteAllTripHistory()});
  $('#dataCheck')?.addEventListener('click',runDataIntegrityCheck);
@@ -2544,7 +2723,7 @@ function init(){
   summary.dir=S.trip.dir;summary.initialEstimate=S.trip.initialEstimate||null;summary.id=`trip-${Date.now()}-${S.trip.dir}-${S.trips.length}`;summary.archivedAt=Date.now();summary.startedAt=Number(S.trip.startedAt)||Number(S.trip.departureAt)||null;summary.departureAt=summary.startedAt||Number(S.trip.initialEstimate?.plannedDepartureAt)||null;summary.arrivalAt=summary.archivedAt;summary.expectedDriveMinutes=Number(S.trip.expectedDriveMinutes)||null;summary.drivingMinutesSource=drivingMinutes!==null?'end-form':'';summary.survey=null;summary.delayAssessment=null;summary.preDepartureRefuels=preDepartureLogs;S.trips.push(summary);S.log=[];S.rd=[];S.trip.pos=0;S.trip.g='';S.trip.b='';S.trip.bAuto=true;S.trip.bEstimateConfirmed=false;S.trip.bLevelPct=Number(S.set.levelB)||50;S.trip.bTankL=Number(S.set.tankB)||50;S.trip.bConsB=Number(S.set.consB)||5.7;S.trip.status='planned';S.trip.startedAt=null;S.trip.planPreview=null;S.trip.planDepartureAt=null;S.trip.initialEstimate=null;S.trip.lastPlan=null;S.trip.startOdo=null;S.trip.departureAt=null;S.trip.expectedDriveMinutes=null;$('#endOdo').value='';$('#endG').value='';$('#endB').value='';$('#endElapsed').value='';$('#endDriving').value='';$('#rt').value='p';save();invalidatePlan();render()
  };
  $('#csv').onclick=()=>{const cols=['data','carburante','litri','prezzo_eur_l','totale_eur','dove','contachilometri','pieno','prezzo_riferimento_eur_l','km_percorso_da_ultimo_rifornimento','km_contachilometri_da_ultimo_rifornimento','sosta_prevista','distanza_prevista_km','litri_previsti','autonomia_gpl_prevista_all_arrivo_km','autonomia_gpl_reale_all_arrivo_km','autonomia_benzina_prevista_all_arrivo_km','autonomia_benzina_reale_all_arrivo_km'];const rows=S.log.map(x=>{const c=S.learn.comparisons.find(y=>y.t===x.comparison);return[new Date(x.t).toISOString(),x.f,x.L,x.p,costOf(x),x.w,x.odo??'',x.full?'si':'no',x.quote??'',x.routeDelta??'',x.odometerDelta??'',c?.plannedStation??'',c?.plannedDistance??'',c?.plannedLitres??'',c?.predictedArrivalG??'',c?.actualArrivalG??'',c?.predictedArrivalB??'',c?.actualArrivalB??''].map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')});const csv=[cols.join(';'),...rows].join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='rifornimenti-e-confronto-stime.csv';a.click();URL.revokeObjectURL(a.href)};
- tab('piano');render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});initCloud();
+ tab('piano');render();if(localStateWarning&&!localStateRecoveryAlerted){localStateRecoveryAlerted=true;setTimeout(()=>alert(localStateWarning),80)}if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});initCloud();
 }
 if(ensureArnoStations())persistLocal(true,false);
 init();

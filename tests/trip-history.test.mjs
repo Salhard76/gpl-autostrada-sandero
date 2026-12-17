@@ -30,7 +30,7 @@ function baseContext(extra = {}) {
   };
   const actualState = extra.S || state;
   const ctx = vm.createContext({
-    S: actualState, DEF: { cons: 7.2, consB: 5.7, c: 1 }, EMPTY_LEARN: emptyLearn,
+    S: actualState, DEF: { cons: 7.2, consB: 5.7, c: 1 }, EMPTY_LEARN: emptyLearn, STATE_SCHEMA_VERSION: 2,
     KEY: 'test-key', Date, Math, Number, String, Array, Set, JSON,
     localStorage: { removeItem: key => calls.removed.push(key) },
     confirm: () => true, alert: () => {},
@@ -128,7 +128,7 @@ test('cloud join assegna ID stabili anche ai viaggi archiviati prima della migra
 
 test('la fusione Firebase non ripristina log, campioni o viaggi già cancellati anche a reset timestamp uguali', () => {
   const ctx = vm.createContext({
-    Date, Math, Number, String, Array, Set, Map, JSON,
+    Date, Math, Number, String, Array, Set, Map, JSON, STATE_SCHEMA_VERSION: 2,
     VEHICLE_ID: 'test-vehicle', DEF: { cons: 7.2, consB: 5.7, c: 1, res: 80 }, EMPTY_LEARN: emptyLearn,
     cloudArray: value => Array.isArray(value) ? value : [],
     cloudClone: value => value == null ? value : JSON.parse(JSON.stringify(value)),

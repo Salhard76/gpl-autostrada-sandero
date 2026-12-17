@@ -421,6 +421,19 @@ nav button.on .nav-ico{transform:translateY(-1px)}
 .price-age-legend{display:block;margin:4px 0 8px;font-size:10px;line-height:1.35;color:var(--muted)}
 .route-station-name{line-height:1.35;overflow-wrap:normal;word-break:normal}
 
+
+.local-recovery-banner{max-width:760px;margin:9px auto;padding:10px 12px;border:1px solid #b42318;border-left:4px solid #b42318;border-radius:10px;background:#fff0ee;color:#7a271a;font-size:12px;line-height:1.4}
+.local-recovery-banner strong,.local-recovery-banner span,.local-recovery-banner small{display:block;color:inherit}
+.local-recovery-banner strong{font-size:13px;margin-bottom:3px}
+.local-recovery-banner small{margin-top:4px;opacity:.9}
+body.local-state-readonly main .tab input,
+body.local-state-readonly main .tab select,
+body.local-state-readonly main .tab textarea,
+body.local-state-readonly main .tab button:not(#localRecoveryExport){pointer-events:none!important;opacity:.48!important;filter:grayscale(.45)}
+body.local-state-readonly main .tab button:not(#localRecoveryExport){cursor:not-allowed!important}
+body.local-state-readonly #localRecoveryExport{pointer-events:auto!important;opacity:1!important;filter:none!important}
+@media(max-width:430px){.local-recovery-banner{margin:7px;padding:9px 10px}}
+
 </style>
 </head>
 <body>
@@ -430,9 +443,14 @@ nav button.on .nav-ico{transform:translateY(-1px)}
    <img class="brand-icon" src="icon-192.png" alt="">
    <div><b>GPL Autostrada</b><small>Sandero Eco-G 120 · Genova ⇄ Napoli</small></div>
   </div>
-  <div class="head-actions"><small class="app-version" id="appVersion">v2.21.0</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
+  <div class="head-actions"><small class="app-version" id="appVersion">v2.21.1</small><button type="button" class="info-btn" id="infoBtn" aria-label="Informazioni sull’app" title="Informazioni">i</button></div>
  </div>
 </header>
+<div id="localRecoveryBanner" class="local-recovery-banner" role="alert" aria-live="assertive" hidden>
+ <strong>Protezione dei dati locali attiva</strong>
+ <span id="localRecoveryBannerText">I dati locali richiedono un recupero prima di poter modificare o sincronizzare l’app.</span>
+ <small id="localRecoveryBannerHint">Non cancellare i dati del browser e non disinstallare la PWA. Esporta la copia originale prima di procedere.</small>
+</div>
 <dialog id="infoDialog" class="info-dialog" aria-labelledby="infoTitle">
  <div class="info-dialog-head">
   <div class="info-title-group"><img src="icon-192.png" alt="" class="info-logo"><div><small>GPL AUTOSTRADA · SANDERO</small><h2 id="infoTitle">Informazioni</h2></div></div>
@@ -611,7 +629,7 @@ nav button.on .nav-ico{transform:translateY(-1px)}
  <div class="card">
   <details><summary>Backup e controllo integrità</summary>
    <p class="sum-intro">Il backup contiene impostazioni, aree, prezzi personali, collegamenti, rifornimenti e dati di apprendimento. Conservalo in un luogo privato.</p>
-   <button id="backupExport" type="button" class="pri">Esporta backup completo</button><div id="backupStatus" aria-live="polite"></div>
+   <button id="backupExport" type="button" class="pri">Esporta backup completo</button><button id="localRecoveryExport" type="button" hidden>Scarica copia dei dati locali da recuperare</button><div id="backupStatus" aria-live="polite"></div>
    <button id="dataCheck" type="button">Controlla integrità dei dati</button><div id="dataCheckResult" aria-live="polite"></div>
   </details>
  </div>

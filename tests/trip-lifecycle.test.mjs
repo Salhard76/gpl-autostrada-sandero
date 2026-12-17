@@ -14,10 +14,10 @@ function extract(start, end) {
   return app.slice(a, b);
 }
 
-test('la versione applicazione, interfaccia e cache Service Worker sono allineate a 2.21.0', () => {
-  assert.match(app, /const APP_VERSION='2\.21\.0'/);
-  assert.match(html, /id="appVersion">v2\.21\.0/);
-  assert.match(sw, /const CACHE_NAME='gpl-v2-21-0'/);
+test('la versione applicazione, interfaccia e cache Service Worker sono allineate a 2.21.1', () => {
+  assert.match(app, /const APP_VERSION='2\.21\.1'/);
+  assert.match(html, /id="appVersion">v2\.21\.1/);
+  assert.match(sw, /const CACHE_NAME='gpl-v2-21-1'/);
 });
 
 test('calcolare o aggiornare il piano non avvia il viaggio e conserva una anteprima', () => {
